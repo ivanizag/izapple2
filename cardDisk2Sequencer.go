@@ -70,7 +70,7 @@ func newCardDisk2SequencerBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			var c CardDisk2Sequencer
 
-			disk1 := paramsGetString(params, "disk1")
+			disk1 := applyDiskAliases(paramsGetPath(params, "disk1"))
 			if disk1 != "" {
 				err := c.drive[0].insertDiskette(disk1)
 				if err != nil {
@@ -79,7 +79,7 @@ func newCardDisk2SequencerBuilder() *cardBuilder {
 				c.sectors13 = c.drive[0].data.Info.BootSectorFormat == 2 // Woz 13 sector disk
 			}
 
-			disk2 := paramsGetString(params, "disk2")
+			disk2 := applyDiskAliases(paramsGetPath(params, "disk2"))
 			if disk2 != "" {
 				err := c.drive[1].insertDiskette(disk2)
 				if err != nil {

@@ -103,7 +103,7 @@ func (a *Apple2) PrepareDisk(unit int, path string) (insert func() error, err er
 		return func() error { return a.changeDisk(unit, path) }, nil
 	}
 
-	data, writeable, err := LoadResource(path)
+	r, err := loadResource(path)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (a *Apple2) PrepareDisk(unit int, path string) (insert func() error, err er
 		if err != nil {
 			return err
 		}
-		return d.insertData(path, data, writeable)
+		return d.insertData(path, r)
 	}, nil
 }
 

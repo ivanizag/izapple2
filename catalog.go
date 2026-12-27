@@ -235,7 +235,7 @@ func ParseSlotConfiguration(slotConfig string) (string, map[string]string) {
 }
 
 // FormatSlotConfiguration builds the configuration of a slot with a card and
-// its parameters. The ones with the default value are left out.
+// its parameters. The ones empty or with the default value are left out.
 func FormatSlotConfiguration(card string, params map[string]string) string {
 	if card == "" || card == noCardName {
 		return noCardName
@@ -248,7 +248,7 @@ func FormatSlotConfiguration(card string, params map[string]string) string {
 
 	names := make([]string, 0, len(params))
 	for name, value := range params {
-		if defaultValue, ok := defaults[name]; ok && value == defaultValue {
+		if defaultValue, ok := defaults[name]; value == "" || ok && value == defaultValue {
 			continue
 		}
 		names = append(names, name)

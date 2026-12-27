@@ -45,7 +45,7 @@ type CardDisk2 struct {
 type drive interface {
 	insertDiskette(path string) error
 	// insertData inserts a disk already loaded from the path
-	insertData(path string, data []uint8, writeable bool) error
+	insertData(path string, r *resource) error
 	ejectDiskette()
 	getMediaName() string
 	isWriteProtected() bool
@@ -89,7 +89,7 @@ func newCardDisk2Builder() *cardBuilder {
 				c.drive[i].saveDirectory = saveDirectory
 			}
 
-			disk1 := paramsGetPath(params, "disk1")
+			disk1 := applyDiskAliases(paramsGetPath(params, "disk1"))
 			if disk1 != "" {
 				err := c.drive[0].insertDiskette(disk1)
 				if err != nil {
@@ -100,7 +100,7 @@ func newCardDisk2Builder() *cardBuilder {
 					c.sectors13 = true
 				}
 			}
-			disk2 := paramsGetPath(params, "disk2")
+			disk2 := applyDiskAliases(paramsGetPath(params, "disk2"))
 			if disk2 != "" {
 				err := c.drive[1].insertDiskette(disk2)
 				if err != nil {
@@ -355,15 +355,15 @@ func (c *CardDisk2) processQ6Q7(in uint8) {
 }
 
 func (d *cardDisk2Drive) insertDiskette(name string) error {
-	data, writeable, err := LoadResource(name)
+	r, err := loadResource(name)
 	if err != nil {
 		return err
 	}
-	return d.insertData(name, data, writeable)
+	return d.insertData(name, r)
 }
 
-func (d *cardDisk2Drive) insertData(name string, data []uint8, writeable bool) error {
-	diskette, err := makeDiskette(data, name, writeable, d.saveDirectory)
+func (d *cardDisk2Drive) insertData(name string, r *resource) error {
+	diskette, err := makeDiskette(r, name, d.saveDirectory)
 	if err != nil {
 		return err
 	}

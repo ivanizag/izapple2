@@ -22,15 +22,15 @@ type cardDisk2SequencerDrive struct {
 }
 
 func (d *cardDisk2SequencerDrive) insertDiskette(filename string) error {
-	data, _, err := LoadResource(filename)
+	r, err := loadResource(filename)
 	if err != nil {
 		return err
 	}
-	return d.insertData(filename, data, false)
+	return d.insertData(filename, r)
 }
 
-func (d *cardDisk2SequencerDrive) insertData(filename string, data []uint8, _ bool) error {
-	f, err := storage.NewFileWoz(data)
+func (d *cardDisk2SequencerDrive) insertData(filename string, r *resource) error {
+	f, err := storage.NewFileWoz(r.data)
 	if err != nil {
 		return err
 	}

@@ -161,9 +161,10 @@ func setupCard(a *Apple2, slot int, paramString string, saveDir string) (Card, e
 		if len(actualArgSides) > 2 {
 			return nil, fmt.Errorf("invalid parameter value for %s", actualArgSides[0])
 		}
-		if len(actualArgSides) == 1 {
+		if len(actualArgSides) == 1 && !strings.Contains(actualArgs[i], "=") {
 			finalParams[actualArgName] = "true"
-		} else {
+		} else if len(actualArgSides) == 2 && strings.Trim(actualArgSides[1], "\"") != "" {
+			// Without a value it keeps the default one
 			finalParams[actualArgName] = actualArgSides[1]
 		}
 	}

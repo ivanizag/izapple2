@@ -323,6 +323,7 @@ var diskAliases = map[string]string{
 	"cardcat": "<internal>/Card Cat 1.7.dsk",
 }
 
+// applyDiskAliases returns the file for the short names of the embedded disks
 func applyDiskAliases(filename string) string {
 	if alias, ok := diskAliases[filename]; ok {
 		return alias
@@ -490,7 +491,10 @@ func expandSlotConfiguration(configString string) (string, error) {
 		}
 
 		// Apply disk aliases
-		filename = applyDiskAliases(filename)
+		filename = applyDiskAliases(strings.Trim(filename, "\""))
+		if filename == "" {
+			continue
+		}
 
 		if strings.HasSuffix(strings.ToLower(filename), ".wav") {
 			return "", fmt.Errorf("a tape recording cannot be assigned to a slot, use -tape")
