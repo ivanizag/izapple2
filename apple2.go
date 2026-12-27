@@ -34,7 +34,7 @@ type Apple2 struct {
 	hasLowerCase    bool
 	isFourColors    bool // An Apple II without the 6 color mod
 	usesMouse       bool
-	commandChannel  chan command
+	commands        commandQueue
 
 	dmaActive bool
 	dmaSlot   int
