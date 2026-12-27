@@ -13,7 +13,7 @@ graphics, no sound and no joysticks.
 Nothing to install besides Go:
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/console
 go build .
 ```

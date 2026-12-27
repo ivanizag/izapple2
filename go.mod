@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/Zyko0/go-sdl3 v0.1.1
+	github.com/ebitengine/oto/v3 v3.3.3
 	github.com/ivanizag/iz6502 v1.5.0
 	github.com/koron-go/z80 v0.10.3-0.20260914063009-9bb8326ec1f5
 	github.com/pkg/profile v1.7.0
@@ -15,7 +16,6 @@ require (
 	github.com/Zyko0/purego-gen v0.0.0-20250727121216-3bcd331a1e0c // indirect
 	github.com/ebitengine/gomobile v0.0.0-20250329061421-6d0a8e981e4c // indirect
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
-	github.com/ebitengine/oto/v3 v3.3.3 // indirect
 	github.com/ebitengine/purego v0.10.0 // indirect
 	github.com/go-text/typesetting v0.3.0 // indirect
 	github.com/jezek/xgb v1.1.1 // indirect

@@ -15,7 +15,7 @@ It is experimental and it is not in the
 On Linux, MacOS and Windows alike, with nothing installed but Go:
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2sdl3
 go build .
 ```

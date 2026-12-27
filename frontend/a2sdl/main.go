@@ -4,6 +4,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"time"
 	"unsafe"
 
 	"github.com/ivanizag/izapple2"
@@ -17,6 +19,7 @@ func main() {
 	a, err := izapple2.CreateConfiguredApple()
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
 	}
 	if a != nil {
 		if a.IsProfiling() {
@@ -69,7 +72,11 @@ func sdlRun(a *izapple2.Apple2) {
 
 	d := newSDLDropTargets(a, window)
 
-	go a.Run()
+	ended := make(chan struct{})
+	go func() {
+		a.Run()
+		close(ended)
+	}()
 
 	paused := false
 	running := true
@@ -150,6 +157,11 @@ func sdlRun(a *izapple2.Apple2) {
 		sdl.Delay(1000 / 30)
 	}
 
+	// Give the machine the time to save the disks
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
+	}
 }
 
 ///////////////////////////////////////

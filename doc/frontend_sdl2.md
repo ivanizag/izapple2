@@ -19,7 +19,7 @@ files.
 
 ``` terminal
 sudo apt-get install libsdl2-dev
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2sdl
 go build .
 ```
@@ -28,7 +28,7 @@ go build .
 
 ``` terminal
 brew install SDL2
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2sdl
 go build .
 ```
@@ -40,7 +40,7 @@ CGO needs a gcc compiler. Install
 [SDL2 developer files](https://www.libsdl.org/release/) for mingw-64, and run:
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2\frontend\a2sdl
 go build .
 ```
