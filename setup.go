@@ -135,6 +135,11 @@ func configure(configuration *configuration) (*Apple2, error) {
 		}
 	}
 
+	err = a.checkSharedMedia()
+	if err != nil {
+		return nil, err
+	}
+
 	// Add mods
 	mods := strings.SplitSeq(configuration.get(confMods), ",")
 	for mod := range mods {
