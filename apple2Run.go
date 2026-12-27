@@ -164,9 +164,11 @@ func (a *Apple2) drainCommands() commandOutcome {
 	for command := a.commands.pop(); command != nil; command = a.commands.pop() {
 		switch command.getId() {
 		case CommandKill:
+			a.FlushDisks()
 			return commandOutcomeKill
 		case CommandPause:
 			a.paused.Store(true)
+			a.FlushDisks()
 		case CommandStart:
 			if a.paused.Load() {
 				a.paused.Store(false)
@@ -174,6 +176,7 @@ func (a *Apple2) drainCommands() commandOutcome {
 			}
 		case CommandPauseUnpause:
 			a.paused.Store(!a.paused.Load())
+			a.FlushDisks()
 			outcome = commandOutcomeResync
 		default:
 			// Execute the other commands

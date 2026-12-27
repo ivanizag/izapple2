@@ -58,7 +58,7 @@ func (d *disketteWoz) PowerOn(cycle uint64) {
 func (d *disketteWoz) PowerOff(_ uint64) {
 	d.turning = false
 	d.writing = false
-	d.data.SaveDirtyTrack()
+	d.Commit()
 }
 
 func (d *disketteWoz) Read(quarterTrack int, cycle uint64) uint8 {
@@ -155,9 +155,15 @@ func (d *disketteWoz) writeBit(quarterTrack int, value bool, writing bool) {
 	}
 }
 
-// IsWriteProtected returns whether the diskette has its write protect tab on
+// IsWriteProtected returns whether the diskette has its write protect tab on, or
+// there is nowhere to keep the changes
 func (d *disketteWoz) IsWriteProtected() bool {
 	return d.data.IsWriteProtected()
+}
+
+// Commit stores the track being written
+func (d *disketteWoz) Commit() {
+	d.data.SaveDirtyTrack()
 }
 
 func (d *disketteWoz) Is13Sectors() bool {

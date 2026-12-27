@@ -206,3 +206,7 @@ func (c *CardDiskIIc) reset() {
 func (c *CardDiskIIc) GetInfo() map[string]string {
 	return c.disk2.GetInfo()
 }
+
+func (c *CardDiskIIc) smartPortDevices() []smartPortDevice {
+	return c.bus.devices
+}

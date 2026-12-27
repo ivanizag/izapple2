@@ -192,10 +192,10 @@ An overlay carries a checksum of the image it was made from and is refused if it
 does not match, so it is never applied to a different disk that happens to have
 the same name.
 
-The cards that write to their disks, `diskii`, `diskiiseq`, `smartport` and
-`prodos`, take a `savedir` parameter of their own. It defaults to the `-saveDir`
-of the machine, and `none` writes back to the image even when the machine has
-one:
+The cards that write to their disks, `diskii`, `diskiiseq`, `smartport`,
+`prodosblock`, `liron` and the `iicdisk` port of the Apple IIc, take a `savedir`
+parameter of their own. It defaults to the `-saveDir` of the machine, and `none`
+writes back to the image even when the machine has one:
 
 ```bash
 # The hard disk keeps its saves apart, the diskette is written in place
@@ -257,6 +257,14 @@ izapple2 -model 2c -s1 iicserial,device=file,file=printer.txt
 
 See [serial.md](serial.md) for the devices, the switches of the card, the
 commands of the firmware and how to try it.
+
+A diskette with nowhere to keep the changes is write protected for the software:
+the NIB ones and, without a save directory, the files without write permission, the
+compressed ones, the URLs and the embedded ones. DOS answers `WRITE
+PROTECTED` instead of saving to nowhere.
+
+A disk that can be written can't be in two drives at the same time, as each drive
+would overwrite what the other saves.
 
 ## Simplified Filename Configuration
 

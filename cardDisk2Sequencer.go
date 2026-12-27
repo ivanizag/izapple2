@@ -165,8 +165,8 @@ func (c *CardDisk2Sequencer) tick() uint64 {
 		return stopped
 	}
 	c.pendingSave = false
-	c.drive[0].save()
-	c.drive[1].save()
+	c.drive[0].flush()
+	c.drive[1].flush()
 	return tickNever
 }
 
