@@ -261,10 +261,11 @@ izapple2 -model 2c -s1 iicserial,device=file,file=printer.txt
 See [serial.md](serial.md) for the devices, the switches of the card, the
 commands of the firmware and how to try it.
 
-A diskette with nowhere to keep the changes is write protected for the software:
-the NIB ones and, without a save directory, the files without write permission, the
-compressed ones, the URLs and the embedded ones. DOS answers `WRITE
-PROTECTED` instead of saving to nowhere.
+A diskette with nowhere to save the changes is not write protected. The software can
+write on it, but the changes are only in memory and are lost when the diskette is
+ejected. The emulator warns about it on the console. They are the NIB ones and,
+without a save directory, the files without write permission, the compressed ones,
+the URLs and the embedded ones.
 
 A disk that can be written can't be in two drives at the same time, as each drive
 would overwrite what the other saves.

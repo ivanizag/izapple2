@@ -142,7 +142,22 @@ func TestDisk2BootsADisketteInsertedWhileItTurns(t *testing.T) {
 	cyclesToText(t, a, "DOS VERSION 3.3", 100_000_000)
 }
 
-func TestDisk2SaysWhenItCanNotStoreTheChanges(t *testing.T) {
+// captureOutput returns what is printed while running a function
+func captureOutput(t *testing.T, run func()) string {
+	t.Helper()
+	file, err := os.Create(filepath.Join(t.TempDir(), "output.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	stdout := os.Stdout
+	os.Stdout = file
+	defer func() { os.Stdout = stdout }()
+	run()
+	return string(readFile(t, file.Name()))
+}
+
+func TestDiskettesThatCanNotBeSaved(t *testing.T) {
 	readOnly := writableCopy(t, "<internal>/dos33.dsk")
 	if err := os.Chmod(readOnly, 0o444); err != nil {
 		t.Fatal(err)
@@ -150,21 +165,36 @@ func TestDisk2SaysWhenItCanNotStoreTheChanges(t *testing.T) {
 	if isWritableFile(readOnly) {
 		t.Skip("the user can write on read only files")
 	}
+	readOnlyWoz := wozCopy(t, false)
+	if err := os.Chmod(readOnlyWoz, 0o444); err != nil {
+		t.Fatal(err)
+	}
 	saves := filepath.Join(t.TempDir(), "not", "there", "yet")
 	for name, test := range map[string]struct {
-		s6        string
-		protected bool
+		s6       string
+		warnings int
 	}{
-		"internal":              {"diskii,disk1=<internal>/dos33.dsk", true},
-		"read only file":        {"diskii,disk1=\"" + readOnly + "\"", true},
-		"woz":                   {"diskii,disk1=\"woz_test_images/DOS 3.3 System Master.woz\"", true},
-		"internal with savedir": {"diskii,disk1=<internal>/dos33.dsk,savedir=\"" + saves + "\"", false},
+		"internal":              {"diskii,disk1=<internal>/dos33.dsk", 1},
+		"read only file":        {"diskii,disk1=\"" + readOnly + "\"", 1},
+		"woz":                   {"diskii,disk1=\"" + readOnlyWoz + "\"", 1},
+		"woz on the sequencer":  {"diskiiseq,disk1=\"" + readOnlyWoz + "\"", 1},
+		"internal with savedir": {"diskii,disk1=<internal>/dos33.dsk,savedir=\"" + saves + "\"", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, keys := dosMachine(t, test.s6)
-			typeLine(t, a, keys, "SAVE QA")
-			if got := strings.Contains(a.ScreenText(), "WRITE PROTECTED"); got != test.protected {
-				t.Errorf("write protected is %v:\n%v", got, a.ScreenText())
+			output := captureOutput(t, func() {
+				a, keys := dosMachine(t, test.s6)
+				typeLine(t, a, keys, "SAVE QA")
+				if strings.Contains(a.ScreenText(), "WRITE PROTECTED") {
+					t.Errorf("the diskette is write protected:\n%v", a.ScreenText())
+				}
+				// The software reads back what it wrote
+				typeLine(t, a, keys, "VERIFY QA")
+				if strings.Contains(a.ScreenText(), "NOT FOUND") {
+					t.Errorf("the file saved is not there:\n%v", a.ScreenText())
+				}
+			})
+			if got := strings.Count(output, "Warning: the changes to"); got != test.warnings {
+				t.Errorf("there are %v warnings, not %v:\n%v", got, test.warnings, output)
 			}
 		})
 	}
@@ -197,11 +227,11 @@ func TestADiskCanNotBeInTwoDrives(t *testing.T) {
 		t.Errorf("the disk can't be reloaded on its drive: %v", err)
 	}
 
-	// Nothing is written on these
+	// The changes to these are not saved
 	_, err = CreateAppleFromModel("2plus", map[string]string{
 		"s6": "diskii,disk1=<internal>/dos33.dsk,disk2=<internal>/dos33.dsk",
 	}, nil)
 	if err != nil {
-		t.Errorf("a read only disk can't be in two drives: %v", err)
+		t.Errorf("a disk that is not saved can't be in two drives: %v", err)
 	}
 }
