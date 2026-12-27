@@ -177,6 +177,8 @@ directory instead, and the image is only ever read:
 izapple2 -saveDir ~/.izapple2/saves mygame.dsk
 ```
 
+The directory is created if it does not exist.
+
 The overlay is named after the disk with `.ovl` added, and holds only the parts
 the software wrote, so it is small: a few kilobytes for a diskette, and for a
 32Mb hard disk only the blocks that were saved. Loading the same disk again puts
