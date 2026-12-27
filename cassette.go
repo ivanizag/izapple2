@@ -1,6 +1,9 @@
 package izapple2
 
 import (
+	"fmt"
+	"slices"
+
 	"github.com/ivanizag/izapple2/storage"
 )
 
@@ -32,6 +35,7 @@ const cassetteAutoPauseCycles = 5_000_000
 
 type cassette struct {
 	a           *Apple2
+	name        string
 	transitions []uint64 // Cycles from the tape start with a zero crossing
 	cursor      int
 	playing     bool
@@ -102,4 +106,78 @@ func (c *cassette) pause(cycle uint64) {
 	}
 	c.playing = false
 	c.a.ReleaseFastMode()
+}
+
+// TapeInfo describes the tape on the cassette input
+type TapeInfo struct {
+	Name     string  // File with the recording, empty when there is no tape
+	Position float64 // In seconds
+	Duration float64 // In seconds
+	Playing  bool
+}
+
+// LoadTape puts a WAV recording of a tape on the cassette input, replacing the
+// one already there. To be called only from the emulation goroutine once the
+// machine is running, as the rest of the functions of the tape.
+func (a *Apple2) LoadTape(filename string) error {
+	data, _, err := LoadResource(filename)
+	if err != nil {
+		return err
+	}
+
+	c, err := newCassette(a, data)
+	if err != nil {
+		return fmt.Errorf("could not load the tape %s: %w", filename, err)
+	}
+	c.name = filename
+
+	a.EjectTape()
+	a.io.setCassette(c)
+	return nil
+}
+
+// EjectTape removes the tape from the cassette input
+func (a *Apple2) EjectTape() {
+	c := a.io.cassette
+	if c == nil {
+		return
+	}
+
+	a.RewindTape()
+	a.io.setCassette(nil)
+	a.tickerCards = slices.DeleteFunc(a.tickerCards, func(t cardTicker) bool {
+		return t == cardTicker(c)
+	})
+}
+
+// RewindTape moves the tape back to the start
+func (a *Apple2) RewindTape() {
+	c := a.io.cassette
+	if c == nil {
+		return
+	}
+
+	if c.playing {
+		c.pause(a.GetCycles())
+	}
+	c.cursor = 0
+	c.position = 0
+}
+
+// GetTapeInfo returns the tape on the cassette input and how it is going
+func (a *Apple2) GetTapeInfo() TapeInfo {
+	c := a.io.cassette
+	if c == nil {
+		return TapeInfo{}
+	}
+
+	const cyclesPerSecond = CPUClockMhz * 1_000_000
+	info := TapeInfo{Name: c.name, Playing: c.playing}
+	if len(c.transitions) > 0 {
+		info.Duration = float64(c.transitions[len(c.transitions)-1]) / cyclesPerSecond
+	}
+	if c.cursor > 0 {
+		info.Position = float64(c.transitions[c.cursor-1]) / cyclesPerSecond
+	}
+	return info
 }

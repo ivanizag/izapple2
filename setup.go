@@ -89,7 +89,7 @@ func configure(configuration *configuration) (*Apple2, error) {
 		return nil, err
 	}
 
-	err = a.setClockSpeed(configuration.get(confSpeed))
+	err = a.SetClockSpeed(configuration.get(confSpeed))
 	if err != nil {
 		return nil, err
 	}
@@ -140,15 +140,10 @@ func configure(configuration *configuration) (*Apple2, error) {
 
 	tape := configuration.get(confTape)
 	if tape != "" && tape != "none" {
-		data, _, err := LoadResource(tape)
+		err = a.LoadTape(tape)
 		if err != nil {
 			return nil, err
 		}
-		c, err := newCassette(&a, data)
-		if err != nil {
-			return nil, fmt.Errorf("could not load the tape %s: %w", tape, err)
-		}
-		a.io.setCassette(c)
 	}
 
 	nsc := configuration.get(confNsc)
@@ -174,7 +169,10 @@ func configure(configuration *configuration) (*Apple2, error) {
 	return &a, nil
 }
 
-func (a *Apple2) setClockSpeed(speed string) error {
+// SetClockSpeed changes the speed of the machine. It can be 'ntsc', 'pal',
+// 'full' or the speed in MHz. To be called only from the emulation goroutine
+// once the machine is running.
+func (a *Apple2) SetClockSpeed(speed string) error {
 	if speed == "full" {
 		a.cycleDurationNs = 0
 	} else if speed == "ntsc" {
@@ -183,7 +181,7 @@ func (a *Apple2) setClockSpeed(speed string) error {
 		a.cycleDurationNs = 1000.0 / cpuClockEuroMhz
 	} else {
 		clockMhz, err := strconv.ParseFloat(speed, 64)
-		if err != nil {
+		if err != nil || !(clockMhz > 0) {
 			return fmt.Errorf("invalid clock speed: %s", speed)
 		}
 		a.cycleDurationNs = 1000.0 / clockMhz

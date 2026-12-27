@@ -1,17 +1,16 @@
 # The Fyne frontend
 
-`a2fyne` opens a window with [Fyne](https://fyne.io/). Unlike the other
-frontends with a window, it has a proper interface around the screen: a toolbar
-with the controls, and a side panel listing the cards in the slots with what
-each of them is doing.
-
-It is missing the latest features. Not much more is done there.
+`a2fyne` is a desktop application made with [Fyne](https://fyne.io/). Around the
+screen of the machine it has menus, a toolbar, a status bar and a side panel,
+and everything the emulator can do is there: the machine can be chosen,
+configured, turned off and on and changed without going back to the command line.
 
 ## Building
 
 Fyne needs a C compiler and the graphics developer files of the platform. See
 [the Fyne prerequisites](https://docs.fyne.io/started/) for the list of
-packages of your distribution.
+packages of your distribution. On Linux the sound needs the ALSA developer files
+as well, `libasound2-dev` on Debian and Ubuntu.
 
 ``` terminal
 git clone github.com/ivanizag/izapple2
@@ -25,65 +24,104 @@ go build .
 casa@servidor:~$ ./a2fyne
 ```
 
-The [command line options](command_line.md) are the same as everywhere else,
-and the diskettes have to go in the command line: there is no way to insert one
-afterwards.
+The [command line options](command_line.md) are the same as everywhere else.
+They are not needed, as all of them can be changed on the window.
 
-## The toolbar
+## The window
 
-From left to right:
+The toolbar has power, pause, reset and full speed; boot a disk, choose a
+machine and configure it; next monitor, save the screen and force capitals; mute
+and volume; and on the right the debugger, the console, the full screen and the
+side panel.
 
-- Reset.
-- Pause and unpause.
-- Full speed or normal speed.
-- The screen mode: NTSC colour, plain or green, the current one shown greyed
-  out.
-- Show or hide the four panels with the actual screen, page 1, page 2 and the
-  extra info of the video mode.
-- Save the screen as `snapshot.png`. It says so with a notification of the
-  desktop.
-- Force the keyboard to uppercase, for the software that expects a machine
-  without lowercase. The title goes uppercase while it is on.
-- Full screen.
-- Show or hide the panel with the devices.
+The status bar has the messages, the drives that are spinning, the video mode
+and the real speed.
 
-## The devices panel
+The side panel has four tabs:
 
-On the right, and hidden until the toolbar asks for it. It has the state of the
-joysticks and then a card per slot, with the name of the card and whatever it
-reports about itself: the diskette in each drive of a Disk II, the tracks it is
-on, and so on for the rest.
+- **Media**: the diskette drives, with the track the head is on and buttons to
+  insert and eject, the hard disks and the tape player.
+- **Cards**: the slots with what each card reports about itself, and a button to
+  change it.
+- **Machine**: the board, the ROMs, the memory, the clock and the speed.
+- **Input**: the gamepads, the paddles, the buttons and the mouse as the machine
+  reads them.
+
+## Disks and tapes
+
+A diskette can be inserted while the machine runs. Hard disks and 3.5" disks go
+on a SmartPort card and need to restart the machine. *File* has both ways, the
+disks built in the emulator, the recent ones and the option to open an URL.
+
+Files can be dropped on the window:
+
+- A disk dropped on a drive of the side panel goes to that drive.
+- Anywhere else, there is a question: which drive, or restart with it.
+- A WAV file goes to the tape player.
+- A `.cfg` file starts that machine.
+
+## Machines
+
+*Machine, Choose a machine* has the preconfigured models. *Configure* changes
+everything of the current one: board, processor, ROMs, memory, the card in each
+slot with its parameters, where to save the changes to the disks, and the
+tracers. The result can be saved as a `.cfg` file, that the other frontends load
+as well.
+
+The changes need to restart the machine. The speed, the diskettes, the tape, the
+monitor, the capitals and the tracers can be changed at any moment.
+
+## Tools
+
+- **Debugger**: registers, flags, stack, program, memory and soft switches. Runs
+  step by step, over a subroutine or until a cycle.
+- **Console**: what the emulator prints, with a filter. The tracers write here.
+- **Video pages**: the actual screen, the text and the two pages.
+- **Characters of the ROM**.
+- **Printer output**, of the Parallel Printer Interface card.
 
 ## Keys
 
-Fewer than in the other frontends, and not the same ones:
-
 | Key | What it does |
 | --- | --- |
-| Ctrl-F1 | Reset |
-| F5 | Print the current speed on the terminal |
-| F6 | Next screen mode |
-| F7 | Show or hide the four panels |
-| F9 | Dump the state of the machine on the terminal |
+| F1 | Help |
+| Ctrl-F2 | Reset |
+| F4 | Trace the processor on the console |
+| F5 | Full speed and back |
+| F6 | Next monitor |
+| F7 | Video pages |
+| F8 | Side panel |
+| F9 | Debugger |
 | F10 | Next character set |
-| F11 | Show or hide the CPU trace on the terminal |
-| F12 | Save the screen as `snapshot.png` |
+| Ctrl-F10 | Characters of the ROM |
+| F11 | Full screen |
+| F12 | Save the screen |
+| Pause | Pause and resume |
+| Ctrl-Shift-C, Ctrl-Insert | Copy the text of the screen |
+| Ctrl-Shift-V, Shift-Insert | Paste as keystrokes |
+| Ctrl-Shift-O | Boot a disk |
+| Ctrl-Shift-N | Choose a machine |
+| Ctrl-Shift-E | Configure the machine |
+| Ctrl-Shift-R | Turn the machine off and on |
+| Ctrl-Shift-S | Save the screen as... |
+| Ctrl-Shift-Q | Quit |
 
-Ctrl and a letter reach the machine as the control character. The arrows,
-Return, Escape, Backspace and Delete are mapped as usual. On the Base64A, F2 is
-the Delete key of that keyboard.
+Everything else goes to the machine, including Tab, Escape and the letters with
+Ctrl. The left Alt is the Open-Apple key and the right Alt the Closed-Apple. On
+the Base64A, F3 is the Delete key of that keyboard.
 
-There is no Pause key and no PrintScreen, use the toolbar. The Tab key never
-arrives.
+The menus do not open with Alt, as other applications do, because it is the
+Open-Apple key.
 
-## What is missing
+## Joystick and mouse
 
-- **Sound.** Nothing is connected to the speaker here.
-- **The mouse**, so the models that use it, like `desktop`, are not much use.
-- **Diskettes dropped on the window**, and the toolbar button to insert one is
-  written but not enabled.
-- **The character map** and the alternate text, which the other frontends show
-  with F10.
-- **A help**, the F1 of the other frontends.
+The gamepads are used when there is one. If not, the mouse over the screen is
+the joystick, unless the machine has a mouse card. *Machine, Joystick* changes
+it.
 
-Joysticks do work, read through GLFW.
+## Preferences
+
+*File, Preferences* has the light and dark appearance, where F12 saves the
+screen and whether to start with the last machine used. They are kept, with the
+recent disks, the volume and the options of the view, on the configuration
+folder of Fyne.

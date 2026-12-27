@@ -130,6 +130,25 @@ func setupTracers(a *Apple2, paramString string) error {
 	return nil
 }
 
+// SetTracers replaces the tracers enabled. To be called only from the emulation
+// goroutine once the machine is running.
+func (a *Apple2) SetTracers(names []string) error {
+	factory := getTracerFactory()
+	for _, name := range names {
+		if _, ok := factory[name]; !ok {
+			return fmt.Errorf("unknown tracer %s", name)
+		}
+	}
+
+	a.tracers = nil
+	a.cpuTrace = false
+	a.cpu.SetTrace(false)
+	a.io.setTrace(false)
+	a.io.setTraceRegistrations(false)
+	a.io.setPanicNotImplemented(false)
+	return setupTracers(a, strings.Join(names, ","))
+}
+
 func (a *Apple2) addTracer(tracer executionTracer) {
 	tracer.connect(a)
 	a.tracers = append(a.tracers, tracer)

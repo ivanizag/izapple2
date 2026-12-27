@@ -1,6 +1,7 @@
 package izapple2
 
 import (
+	"fmt"
 	"sync/atomic"
 )
 
@@ -30,14 +31,24 @@ func (m *mediaName) get() string {
 // removableMediaDrive is a drive registered as a target for the files loaded
 // while the emulation runs
 type removableMediaDrive struct {
-	label string // Slot and drive number, for example "S6D1"
-	drive drive
+	label    string // Slot and drive number, for example "S6D1"
+	slot     int
+	number   int // Position of the drive on its card, starting with 1
+	drive    drive
+	activity driveActivity
 }
 
-func (a *Apple2) registerRemovableMediaDrive(d drive, label string) {
+// driveActivity returns whether the drive is turning and the track its head is
+// on
+type driveActivity func() (spinning bool, track float64)
+
+func (a *Apple2) registerRemovableMediaDrive(d drive, slot int, number int, activity driveActivity) {
 	a.removableMediaDrives = append(a.removableMediaDrives, removableMediaDrive{
-		label: label,
-		drive: d,
+		label:    fmt.Sprintf("S%vD%v", slot, number),
+		slot:     slot,
+		number:   number,
+		drive:    d,
+		activity: activity,
 	})
 }
 
@@ -45,6 +56,11 @@ func (a *Apple2) registerRemovableMediaDrive(d drive, label string) {
 type DriveInfo struct {
 	Label string // Slot and drive number, for example "S6D1"
 	Media string // Name of the media inserted, empty when the drive is empty
+
+	Slot     int
+	Drive    int     // Position of the drive on its card, starting with 1
+	Spinning bool    // Whether the drive is in use
+	Track    float64 // Track the head is on
 }
 
 // GetRemovableMediaDrives returns the drives a file can be loaded on, in the
@@ -53,9 +69,14 @@ type DriveInfo struct {
 func (a *Apple2) GetRemovableMediaDrives() []DriveInfo {
 	drives := make([]DriveInfo, len(a.removableMediaDrives))
 	for i, d := range a.removableMediaDrives {
+		spinning, track := d.activity()
 		drives[i] = DriveInfo{
-			Label: d.label,
-			Media: d.drive.getMediaName(),
+			Label:    d.label,
+			Media:    d.drive.getMediaName(),
+			Slot:     d.slot,
+			Drive:    d.number,
+			Spinning: spinning,
+			Track:    track,
 		}
 	}
 	return drives

@@ -44,6 +44,7 @@ type CardDisk2 struct {
 
 type drive interface {
 	insertDiskette(path string) error
+	ejectDiskette()
 	getMediaName() string
 }
 
@@ -161,7 +162,9 @@ func (c *CardDisk2) setTrackTracer(tt trackTracer) {
 
 func (c *CardDisk2) assign(a *Apple2, slot int) {
 	for i := range c.drive {
-		a.registerRemovableMediaDrive(&c.drive[i], fmt.Sprintf("S%vD%v", slot, i+1))
+		a.registerRemovableMediaDrive(&c.drive[i], slot, i+1, func() (bool, float64) {
+			return c.isSpinning() && c.selected == i, float64(c.drive[i].trackStep) / 4
+		})
 	}
 
 	// Q1, Q2, Q3 and Q4 phase control soft switches,
@@ -345,6 +348,11 @@ func (d *cardDisk2Drive) insertDiskette(name string) error {
 	d.name.set(name)
 	d.diskette = diskette
 	return nil
+}
+
+func (d *cardDisk2Drive) ejectDiskette() {
+	d.name.set("")
+	d.diskette = nil
 }
 
 func (d *cardDisk2Drive) getMediaName() string {

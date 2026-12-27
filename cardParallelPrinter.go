@@ -1,7 +1,9 @@
 package izapple2
 
 import (
+	"fmt"
 	"os"
+	"strconv"
 )
 
 /*
@@ -15,8 +17,9 @@ See:
 // CardParallelPrinter represents a Parallel Printer Interface card
 type CardParallelPrinter struct {
 	cardBase
-	file  *os.File
-	ascii bool
+	file    *os.File
+	ascii   bool
+	printed int // Bytes sent to the printer
 }
 
 func newCardParallelPrinterBuilder() *cardBuilder {
@@ -45,6 +48,15 @@ func newCardParallelPrinterBuilder() *cardBuilder {
 	}
 }
 
+// GetInfo returns the file with the output and how much has been printed
+func (c *CardParallelPrinter) GetInfo() map[string]string {
+	return map[string]string{
+		"file":    c.file.Name(),
+		"ascii":   strconv.FormatBool(c.ascii),
+		"printed": fmt.Sprintf("%v bytes", c.printed),
+	}
+}
+
 func (c *CardParallelPrinter) assign(a *Apple2, slot int) {
 	c.addCardSoftSwitchW(0, func(value uint8) {
 		c.printByte(value)
@@ -63,4 +75,5 @@ func (c *CardParallelPrinter) printByte(value uint8) {
 		value &= 0x7f // Remove the MSB bit
 	}
 	c.file.Write([]byte{value})
+	c.printed++
 }

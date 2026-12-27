@@ -148,6 +148,18 @@ func (a *Apple2) GetCgPageInfo() (int, int) {
 	return a.cg.getPage(), a.cg.getPages()
 }
 
+// SetCgPage selects a page of the character generator
+func (a *Apple2) SetCgPage(page int) {
+	if page >= 0 {
+		a.cg.setPage(page)
+	}
+}
+
+// IsFullSpeed returns true when the machine runs as fast as the host allows
+func (a *Apple2) IsFullSpeed() bool {
+	return a.cycleDurationNs == 0
+}
+
 func (a *Apple2) RequestFastMode() {
 	// Note: if the fastMode is shorter than maxWaitDuration, there won't be any gain.
 	atomic.AddInt32(&a.fastRequestsCounter, 1)

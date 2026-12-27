@@ -14,6 +14,9 @@ const (
 const (
 	maxWaitDuration = 100 * time.Millisecond
 	cpuSpinLoops    = 100
+
+	// How often the commands are attended while the emulation is paused
+	pausedPollDuration = 20 * time.Millisecond
 )
 
 // commandOutcome tells the run loop what a drained command requires from it
@@ -82,7 +85,7 @@ func (a *Apple2) Start(paused bool) {
 				a.paused.Store(true)
 			}
 		} else {
-			time.Sleep(200 * time.Millisecond)
+			time.Sleep(pausedPollDuration)
 		}
 
 		// Execute meta commands

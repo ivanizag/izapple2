@@ -1,21 +1,17 @@
 # Resources
 
-## Sources
+The icons are embedded by `icons.go`, there is nothing to generate.
 
 - From https://materialdesignicons.com/icon{icon-name}:
     - restart
     - fast-forward
-    - pause
     - palette
-    - layers-triple
     - format-font
+    - television-classic
     - camera
+    - caps-lock
     - page-layout-sidebar-right
 
 - https://www.iconfinder.com/icons/281710/rainbow_apple_icon
 
-## Building resources.go
-
-```
-~/go/bin/fyne bundle resources > resources.go
-```
+- The rest of the svg files were made for this frontend.

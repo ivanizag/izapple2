@@ -123,6 +123,19 @@ func newCardSmartPortFujinetBuilder() *cardBuilder {
 func (c *CardSmartPort) GetInfo() map[string]string {
 	info := make(map[string]string)
 	info["trace"] = strconv.FormatBool(c.trace)
+	for i, device := range c.devices {
+		key := fmt.Sprintf("unit %v", i+1)
+		switch d := device.(type) {
+		case *SmartPortHardDisk:
+			info[key] = d.filename
+			info[key+" size"] = fmt.Sprintf("%v KB", d.disk.GetSizeInBlocks()/2)
+			info[key+" read only"] = strconv.FormatBool(d.disk.IsReadOnly())
+		case *SmartPortFujinetNetwork:
+			info[key] = "Fujinet network"
+		case *SmartPortFujinetClock:
+			info[key] = "Fujinet clock"
+		}
+	}
 	return info
 }
 
