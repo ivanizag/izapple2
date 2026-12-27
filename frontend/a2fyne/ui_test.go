@@ -3,6 +3,7 @@ package main
 import (
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -812,5 +813,19 @@ func TestAppleIIc(t *testing.T) {
 	c.setBoard("2e")
 	if _, err := izapple2.CreateAppleFromConfiguration(c.settings); err != nil {
 		t.Errorf("The Apple //e can't be started after being a IIc: %v", err)
+	}
+}
+
+// Fyne logs an error for each text without a translation to the language of the
+// computer. The language is read once, it needs another process.
+func TestNoTranslationErrors(t *testing.T) {
+	cmd := exec.Command(os.Args[0], "-test.run", "^(TestConfigurator|TestDialogsAndWindows)$")
+	cmd.Env = append(os.Environ(), "LC_ALL=es_ES.UTF-8", "LANG=es_ES.UTF-8", "LANGUAGE=es")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, output)
+	}
+	if strings.Contains(string(output), "Translation failure") {
+		t.Errorf("there are texts without translation:\n%s", output)
 	}
 }

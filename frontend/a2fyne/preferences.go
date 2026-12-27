@@ -117,7 +117,7 @@ func (u *ui) showPreferences() {
 		value appearance
 		name  string
 	}{{appearanceDark, "Dark"}, {appearanceLight, "Light"}, {appearanceSystem, "As the system"}}
-	looks := widget.NewSelect(nil, nil)
+	looks := newSelect(nil, "")
 	for _, a := range appearances {
 		looks.Options = append(looks.Options, a.name)
 		if a.value == u.prefs.appearance() {

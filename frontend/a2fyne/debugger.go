@@ -90,11 +90,10 @@ func (u *ui) showDebugger() {
 	d.entry = widget.NewEntry()
 	d.entry.Text = "0000"
 	d.entry.OnSubmitted = d.goTo
-	places := widget.NewSelect(nil, nil)
+	places := newSelect(nil, "Go to...")
 	for _, place := range memoryPlaces {
 		places.Options = append(places.Options, place.name)
 	}
-	places.PlaceHolder = "Go to..."
 	places.OnChanged = func(string) { d.setAddress(memoryPlaces[places.SelectedIndex()].address) }
 	const page = debuggerMemoryLines * 16
 	memoryBar := container.NewHBox(widget.NewLabel("Address $"),

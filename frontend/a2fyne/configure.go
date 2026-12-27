@@ -365,7 +365,7 @@ func (c *configurator) selection(value string, options []infoRow, changed func(s
 	if !slices.ContainsFunc(options, func(o infoRow) bool { return o.name == value }) {
 		options = append(options, infoRow{value, value})
 	}
-	list := widget.NewSelect(nil, nil)
+	list := newSelect(nil, "")
 	for _, option := range options {
 		list.Options = append(list.Options, option.value)
 		if option.name == value {

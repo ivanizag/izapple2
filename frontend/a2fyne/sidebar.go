@@ -491,7 +491,7 @@ func newInputPanel(u *ui) *inputPanel {
 	for _, option := range joystickSourceNames {
 		names = append(names, option.name)
 	}
-	p.source = widget.NewSelect(names, nil)
+	p.source = newSelect(names, "")
 	p.source.OnChanged = func(string) {
 		if source := joystickSourceNames[p.source.SelectedIndex()].source; source != u.joysticks.source {
 			u.setJoystick(source)
