@@ -62,6 +62,9 @@ func (bd *blockDiskOverlay) IsReadOnly() bool {
 }
 
 func (bd *blockDiskOverlay) Read(block uint32) ([]uint8, error) {
+	if block >= bd.base.GetSizeInBlocks() {
+		return nil, errors.New("disk block number is too big")
+	}
 	if !bd.overlay.has(int(block)) {
 		return bd.base.Read(block)
 	}
