@@ -176,6 +176,13 @@ func charForShortcut(name fyne.KeyName, modifier fyne.KeyModifier) (uint8, bool)
 		switch char {
 		case '@':
 			return 0, true
+		case '2', '6', '-':
+			// The toolkit gives the name on the key and not what it has with
+			// shift: @, ^ and _
+			if modifier&fyne.KeyModifierShift != 0 {
+				return map[rune]uint8{'2': 0, '6': 30, '-': 31}[char], true
+			}
+			return 0, false
 		case '[', '\\', ']', '^', '_':
 			return uint8(char - '@'), true
 		}

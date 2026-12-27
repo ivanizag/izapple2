@@ -40,7 +40,7 @@ const (
 	debuggerStackBytes   = 16
 
 	// How many instructions a subroutine can take to be stepped over
-	debuggerMaxStep = 5_000_000
+	debuggerMaxStep = 1_000_000
 )
 
 // machineView is what the debugger shows, taken all at once
@@ -147,13 +147,23 @@ func (d *debuggerWindow) execute(f func(a *izapple2.Apple2)) {
 	d.update()
 }
 
-// stepOver executes an instruction, and all the subroutine if it is a JSR
+/*
+stepOver executes an instruction, and all the subroutine if it is a JSR.
+
+The subroutine has ended when the stack is as it was and the program is again
+after the JSR. Not always just after it: some subroutines, as the calls to
+ProDOS, have their parameters there and return after them.
+*/
 func stepOver(a *izapple2.Apple2) {
-	const jsr = 0x20
-	pc := a.GetPC()
-	isJump := a.Peek(pc) == jsr
+	const jsr, maxParameters = 0x20, 32
+	before := a.GetCPUState()
+	isJump := a.Peek(before.PC) == jsr
 	a.Step()
-	for i := 0; isJump && a.GetPC() != pc+3 && i < debuggerMaxStep; i++ {
+	for i := 0; isJump && i < debuggerMaxStep; i++ {
+		s := a.GetCPUState()
+		if after := s.PC - before.PC; s.SP == before.SP && after >= 3 && after < 3+maxParameters {
+			return
+		}
 		a.Step()
 	}
 }

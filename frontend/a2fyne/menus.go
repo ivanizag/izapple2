@@ -193,7 +193,7 @@ func (u *ui) machineMenu() *fyne.Menu {
 		}), on || u.lastSettings != nil),
 		fyne.NewMenuItemSeparator(),
 		withIcon(power, iconPower),
-		enabled(item("Turn off", nil, u.powerOff), on),
+		enabled(item("Turn off", nil, u.powerOff), on || u.starting != nil),
 		withIcon(enabled(item("Reset", key(fyne.KeyF2, fyne.KeyModifierControl), u.reset), on), iconReset),
 		enabled(item("Reboot, Reset with the open apple key", nil, u.reboot), on),
 		enabled(pause, on),

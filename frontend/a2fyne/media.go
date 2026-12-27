@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/ivanizag/izapple2"
+	disks "github.com/ivanizag/izapple2/storage"
 )
 
 /*
@@ -158,13 +160,27 @@ func (u *ui) insert(drive int, path string) {
 	}
 }
 
-// insertFailed offers to boot the file. The hard disks can't go in a diskette
-// drive, the machine needs another card for them.
+// insertFailed tells why a file can't be inserted. The hard disks can't go in a
+// diskette drive, the machine needs another card for them and it offers to boot
+// them.
 func (u *ui) insertFailed(path string, err error) {
+	if !errors.Is(err, disks.ErrNotDiskette) {
+		u.forgetMissing(path, err)
+		u.showError(mediaTitle(path)+" can't be inserted", err)
+		return
+	}
 	u.showConfirm("Not a diskette",
 		fmt.Sprintf("%s can't go in a diskette drive: %v.\n\nIf it is a hard disk or a 3.5\" disk the machine can be "+
 			"restarted with it on a SmartPort card.", mediaTitle(path), err),
 		"Restart with it", func() { u.boot(path) })
+}
+
+// forgetMissing removes from the recent files the ones that are not there
+func (u *ui) forgetMissing(path string, err error) {
+	if errors.Is(err, fs.ErrNotExist) {
+		u.prefs.removeRecent(path)
+		u.refreshMenus()
+	}
 }
 
 func (u *ui) eject(drive int) {
@@ -210,7 +226,10 @@ func (u *ui) loadTape(path string) {
 		// The machine goes on while the file is loaded
 		insert, err := m.a.PrepareTape(path)
 		if err != nil {
-			fyne.Do(func() { u.showError("The tape can't be loaded", err) })
+			fyne.Do(func() {
+				u.forgetMissing(path, err)
+				u.showError("The tape can't be loaded", err)
+			})
 			return
 		}
 		m.do(func() {
@@ -232,6 +251,7 @@ func (u *ui) ejectTape() {
 	if u.machine != nil {
 		u.machine.settings["tape"] = "none"
 		u.withMachine((*izapple2.Apple2).EjectTape)
+		u.saveLastMachine()
 	}
 }
 
@@ -259,13 +279,21 @@ func (u *ui) boot(paths ...string) {
 		err := prepareBoot(settings, paths)
 		fyne.Do(func() {
 			if err != nil {
+				if len(paths) == 1 {
+					u.forgetMissing(paths[0], err)
+				}
 				u.showError(mediaTitle(paths[0])+" can't be booted", err)
 				return
 			}
-			for _, path := range paths {
-				u.mediaUsed(path)
-			}
-			u.start(settings)
+			u.startThen(settings, func(err error) {
+				if err != nil {
+					u.showError(mediaTitle(paths[0])+" can't be booted", err)
+					return
+				}
+				for _, path := range paths {
+					u.mediaUsed(path)
+				}
+			})
 		})
 	}()
 }

@@ -287,6 +287,17 @@ func (s *screenView) TypedRune(char rune) {
 // or alt. What is not a shortcut of the menus is for the machine.
 func (s *screenView) TypedShortcut(shortcut fyne.Shortcut) {
 	name, modifier := shortcutKey(shortcut)
+	if modifier == fyne.KeyModifierSuper {
+		// The command key of macOS, that is not on the menus
+		switch name {
+		case fyne.KeyC:
+			s.u.copyText()
+			return
+		case fyne.KeyV:
+			s.u.pasteText()
+			return
+		}
+	}
 	if name == "" || s.u.runShortcut(name, modifier) || s.u.machine == nil {
 		return
 	}

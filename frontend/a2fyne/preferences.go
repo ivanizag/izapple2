@@ -11,6 +11,8 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/ivanizag/izapple2"
 )
 
 // preferences are the choices of the user kept from one run to the next
@@ -85,6 +87,10 @@ func (p *preferences) addRecent(name string) {
 	p.store.SetStringList("recents", recents[:min(len(recents), maxRecents)])
 }
 
+func (p *preferences) removeRecent(name string) {
+	p.store.SetStringList("recents", slices.DeleteFunc(p.recents(), func(other string) bool { return other == name }))
+}
+
 func (p *preferences) clearRecents() { p.store.SetStringList("recents", nil) }
 
 // lastMachine returns the settings of the last machine used, or nil
@@ -100,7 +106,7 @@ func (u *ui) saveLastMachine() {
 	if u.machine == nil {
 		return
 	}
-	if data, err := json.Marshal(u.machine.settings); err == nil {
+	if data, err := json.Marshal(izapple2.WithAbsolutePaths(u.machine.settings)); err == nil {
 		u.prefs.store.SetString("lastMachine", string(data))
 	}
 }

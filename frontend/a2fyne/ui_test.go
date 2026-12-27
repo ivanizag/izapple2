@@ -546,3 +546,185 @@ func TestOnlyTheJoysticksAreJoysticks(t *testing.T) {
 		}
 	}
 }
+
+// testSettings returns the settings of a machine that goes straight to BASIC
+func testSettings(t *testing.T) map[string]string {
+	t.Helper()
+	settings, err := izapple2.GetModelConfiguration("2plus")
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings["s6"] = izapple2.EmptySlot
+	return settings
+}
+
+// queueMain leaves what is for the main thread to be done by waitFor
+func queueMain(t *testing.T) {
+	previous := doOnMain
+	doOnMain = func(f func()) { mainQueue <- f }
+	t.Cleanup(func() { doOnMain = previous })
+}
+
+var mainQueue = make(chan func(), 100)
+
+// waitFor waits for something done in the background
+func waitFor(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	for range 400 {
+		if condition() {
+			return
+		}
+		select {
+		case f := <-mainQueue:
+			f()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	t.Fatalf("%v does not happen", what)
+}
+
+func TestAFailedStartLeavesTheMachineRunning(t *testing.T) {
+	queueMain(t)
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	m := u.machine
+	bad := testSettings(t)
+	bad["rom"] = "/no/such.rom"
+
+	// Two in a row: the second one cancels the first
+	failures := 0
+	u.startThen(bad, func(error) { failures++ })
+	u.startThen(bad, func(error) { failures += 10 })
+	waitFor(t, "the failure", func() bool { return failures == 10 })
+	waitFor(t, "the resume", func() bool {
+		paused := true
+		onMachine(m, func() { paused = m.a.IsPaused() })
+		return !paused
+	})
+	if u.machine != m || u.starting != nil {
+		t.Error("the machine is lost")
+	}
+}
+
+func TestTurningOffCancelsAStart(t *testing.T) {
+	queueMain(t)
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	called := false
+	u.startThen(testSettings(t), func(error) { called = true })
+	u.powerOff()
+	(<-mainQueue)() // The machine is ready, too late
+	if called || u.machine != nil || u.starting != nil {
+		t.Error("the machine starts after turning it off")
+	}
+}
+
+func TestTheEditsSurviveAFailedRestart(t *testing.T) {
+	queueMain(t)
+	u := newTestUI(t)
+	settings := testSettings(t)
+	settings["name"], settings["rom"] = "My machine", "/no/such.rom"
+	u.startThen(settings, func(error) {})
+	waitFor(t, "the failure", func() bool { return u.starting == nil })
+	if u.currentSettings()["name"] != "My machine" {
+		t.Error("the settings that failed can't be corrected")
+	}
+}
+
+func TestChangingTheBoardChangesItsROM(t *testing.T) {
+	u := newTestUI(t)
+	settings, err := izapple2.GetModelConfiguration("2enh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := u.editConfiguration(settings, 0)
+	c.setBoard("2plus")
+	if !strings.Contains(c.settings["rom"], "Apple2_Plus") || c.settings["ramworks"] != "none" || c.settings["cpu"] != "6502" {
+		t.Errorf("the settings are %v", c.settings)
+	}
+}
+
+func TestLastMachineWithoutItsDisks(t *testing.T) {
+	settings := testSettings(t)
+	settings["s6"] = "diskii,disk1=/gone.dsk,savedir=/saves"
+	settings["tape"] = "/gone.wav"
+	settings = withoutMedia(settings)
+	if settings["s6"] != "diskii,savedir=/saves" || settings["tape"] != "none" {
+		t.Errorf("the settings are %v and %v", settings["s6"], settings["tape"])
+	}
+}
+
+func TestMissingRecentFiles(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	missing := filepath.Join(t.TempDir(), "gone.dsk")
+	u.prefs.addRecent(missing)
+	u.insert(0, missing)
+	onMachine(u.machine, func() {})
+	waitFor(t, "forgetting the file", func() bool { return !slices.Contains(u.prefs.recents(), missing) })
+}
+
+func TestStepOverACallWithParameters(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	program := "CALL-151\n" +
+		"300:20 10 03 00 EA 4C 00 03\n" + // JSR $0310 with a byte after it
+		"310:68 18 69 01 48 60\n" + // Returns after the byte
+		"300G\n"
+	u.machine.keyboard.paste(program)
+	pc := func() (value uint16) {
+		onMachine(u.machine, func() { value = u.machine.a.GetPC() })
+		return value
+	}
+	waitFor(t, "the program", func() bool { return pc()>>8 == 3 })
+	u.machine.command(izapple2.CommandPause)
+	onMachine(u.machine, func() {
+		a := u.machine.a
+		for i := 0; a.GetPC() != 0x300 && i < 100; i++ {
+			a.Step()
+		}
+		start := a.GetCycles()
+		stepOver(a)
+		if a.GetPC() != 0x304 || a.GetCycles()-start > 100 {
+			t.Errorf("it stops at %04x after %v cycles", a.GetPC(), a.GetCycles()-start)
+		}
+	})
+}
+
+func TestControlSymbols(t *testing.T) {
+	for name, expected := range map[fyne.KeyName]uint8{fyne.Key2: 0, fyne.Key6: 30, fyne.KeyMinus: 31} {
+		if char, ok := charForShortcut(name, ctrlShift); !ok || char != expected {
+			t.Errorf("control and %v is %v", name, char)
+		}
+	}
+}
+
+func TestSavedScreensHaveTheShapeOfTheScreen(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	for _, m := range screenModeNames {
+		path := filepath.Join(t.TempDir(), "screen.png")
+		onMachine(u.machine, func() {
+			if err := screen.SaveSnapshot(u.machine.a.GetVideoSource(), m.mode, path); err != nil {
+				t.Error(err)
+			}
+		})
+		file, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := png.DecodeConfig(file)
+		file.Close()
+		if err != nil || config.Height != 768 {
+			t.Errorf("%v has %vx%v points", m.name, config.Width, config.Height)
+		}
+	}
+}
+
+func TestCommandKeyOfMacOS(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	u.app.Clipboard().SetContent("PRINT 6*7\n")
+	u.screen.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyV, Modifier: fyne.KeyModifierSuper})
+	waitForText(t, u.machine, "42")
+}

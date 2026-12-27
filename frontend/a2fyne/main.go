@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -23,6 +24,14 @@ func main() {
 	if err != nil {
 		// The window opens anyway, with the machine off and the error shown
 		fmt.Printf("Error: %v\n", err)
+	}
+
+	if settings["showconfig"] == "true" {
+		// It shows the configuration and ends the process
+		if _, err := izapple2.CreateAppleFromConfiguration(settings); err != nil {
+			fmt.Printf("Error: %v\n", err)
+		}
+		os.Exit(1)
 	}
 
 	if settings["profile"] == "true" {

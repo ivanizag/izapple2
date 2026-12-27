@@ -68,6 +68,11 @@ slot with its parameters, where to save the changes to the disks, and the
 tracers. The result can be saved as a `.cfg` file, that the other frontends load
 as well.
 
+Changing the board also changes the ROMs, the processor and the memory to the ones
+made for it. If the machine can't start with the new settings, the previous one
+goes on and the dialog is shown again to correct them. *Turn off* cancels a machine
+that takes too long to load.
+
 The changes need to restart the machine. The speed, the diskettes, the tape, the
 monitor, the capitals and the tracers can be changed at any moment.
 

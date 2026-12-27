@@ -42,7 +42,7 @@ type ui struct {
 	machine      *machine          // nil while it is off
 	lastSettings map[string]string // Of the machine turned off
 	status       *status           // The last one received, nil until there is one
-	starting     bool              // A machine is being built
+	starting     *starting         // The machine being built, nil if there is none
 	tracers      []string          // The ones enabled
 
 	audio     *audioOutput
@@ -158,12 +158,13 @@ func (u *ui) run(settings map[string]string, err error) {
 			u.showError("The machine can't be started", err)
 			return
 		}
+		start := u.start
 		if len(os.Args) == 1 && u.prefs.restoreMachine() {
 			if last := u.prefs.lastMachine(); last != nil {
-				settings = last
+				settings, start = last, u.startLast
 			}
 		}
-		u.start(settings)
+		start(settings)
 	})
 	u.quitOnSignals()
 
@@ -291,6 +292,9 @@ func (u *ui) showMessage(text string) {
 func (u *ui) messageText(s *status) string {
 	if time.Now().Before(u.messageUntil) {
 		return u.message
+	}
+	if u.starting != nil {
+		return "Starting " + u.starting.name + "..."
 	}
 	if u.machine == nil {
 		return "The machine is off"

@@ -128,26 +128,39 @@ func (m *machine) command(id int) {
 	}
 }
 
-// pauseAndWait stops the machine so that its disks are not written anymore. It
-// returns whether it was running. Not to be called from the interface.
-func (m *machine) pauseAndWait() bool {
-	if m.dead.Load() {
-		return false
-	}
+// pausedMachine is a machine stopped while the one to replace it is built
+type pausedMachine struct {
+	m         *machine
+	ready     chan struct{} // Closed once it is stopped, with its disks saved
+	wasPaused bool          // Only for the emulation goroutine
+}
 
-	paused := make(chan bool, 1)
-	m.do(func() { paused <- m.a.IsPaused() })
+// pause stops the machine so that its disks are not written anymore
+func (m *machine) pause() *pausedMachine {
+	p := &pausedMachine{m: m, ready: make(chan struct{})}
+	m.do(func() { p.wasPaused = m.a.IsPaused() })
 	m.command(izapple2.CommandPause)
-	ready := make(chan struct{})
-	m.do(func() { close(ready) })
+	m.do(func() { close(p.ready) })
+	return p
+}
 
+// wait returns when the machine is stopped, or is too busy to wait for it. Not
+// to be called from the interface.
+func (p *pausedMachine) wait() {
 	select {
-	case <-ready:
-		return !<-paused
-	case <-m.done:
+	case <-p.ready:
+	case <-p.m.done:
 	case <-time.After(machineTimeout):
 	}
-	return false
+}
+
+// resume lets the machine go on, unless it was the user who paused it
+func (p *pausedMachine) resume() {
+	p.m.do(func() {
+		if !p.wasPaused {
+			p.m.a.SendCommand(izapple2.CommandStart)
+		}
+	})
 }
 
 // stop ends the emulation. Not to be called from the interface.
@@ -195,44 +208,104 @@ func setSlotParam(settings map[string]string, slot int, param string, value stri
 	settings[key] = izapple2.FormatSlotConfiguration(card, params)
 }
 
+// doOnMain calls a function on the main thread. The driver for the tests does not
+// have one, they replace this.
+var doOnMain = fyne.Do
+
+// starting is a machine being built
+type starting struct {
+	name     string
+	previous *pausedMachine // The one to replace, nil if there is none
+}
+
 /*
 start replaces the machine with another one with the settings given. The machine
 is built in the background, as the disks can come from the network, and the
 current one goes on if the new one can't be built.
+
+Starting another machine before this one is ready, or turning it off, cancels
+this one.
 */
 func (u *ui) start(settings map[string]string) {
-	if u.starting {
-		return
-	}
-	u.starting = true
+	u.startThen(settings, func(err error) {
+		if err != nil {
+			u.showError("The machine can't be started", err)
+		}
+	})
+}
+
+// startThen is start with a function to call when the machine has started, or
+// with the error if it can't. It is not called if the machine is canceled.
+func (u *ui) startThen(settings map[string]string, done func(err error)) {
 	settings = maps.Clone(settings) // The current machine can still change its own
-	u.showMessage("Starting " + settings["name"] + "...")
+	s := &starting{name: settings["name"]}
+	switch {
+	case u.starting != nil && u.starting.previous != nil:
+		s.previous = u.starting.previous
+	case u.machine != nil:
+		// The disks have to be saved before loading them again
+		s.previous = u.machine.pause()
+	}
+	u.starting = s
+	u.refreshMenus()
+	u.statusBar.update(u.status, u)
 
-	previous := u.machine
 	go func() {
-		wasRunning := false
-		if previous != nil {
-			// The disks have to be saved before loading them again
-			wasRunning = previous.pauseAndWait()
+		if s.previous != nil {
+			s.previous.wait()
 		}
-
 		m, err := newMachine(settings)
-		if err == nil && previous != nil {
-			previous.stop()
-		}
-
-		fyne.Do(func() {
-			u.starting = false
-			if err != nil {
-				if wasRunning {
-					previous.command(izapple2.CommandStart)
-				}
-				u.showError("The machine can't be started", err)
+		doOnMain(func() {
+			if u.starting != s {
 				return
 			}
+			u.starting = nil
+			if err != nil {
+				if s.previous != nil {
+					s.previous.resume()
+				} else {
+					u.lastSettings = settings // To be corrected with Configure
+				}
+				u.refreshMenus()
+				u.statusBar.update(u.status, u)
+				done(err)
+				return
+			}
+			if s.previous != nil {
+				go s.previous.m.stop()
+			}
 			u.attach(m)
+			done(nil)
 		})
 	}()
+}
+
+// startLast starts the machine of the last time. Its disks can be gone since.
+func (u *ui) startLast(settings map[string]string) {
+	u.startThen(settings, func(err error) {
+		if err == nil {
+			return
+		}
+		u.showConfirm("The last machine can't be started", err.Error()+".\n\nIt can be started without its disks.",
+			"Start without disks", func() { u.start(withoutMedia(settings)) })
+	})
+}
+
+// withoutMedia returns the settings of a machine with the drives empty
+func withoutMedia(settings map[string]string) map[string]string {
+	settings = maps.Clone(settings)
+	settings["tape"] = "none"
+	for slot := range 8 {
+		key := fmt.Sprintf("s%v", slot)
+		card, params := izapple2.ParseSlotConfiguration(settings[key])
+		for name := range params {
+			if isMediaParam(name) {
+				params[name] = ""
+			}
+		}
+		settings[key] = izapple2.FormatSlotConfiguration(card, params)
+	}
+	return settings
 }
 
 // attach connects a new machine to the interface and turns it on
@@ -260,10 +333,15 @@ func (u *ui) attach(m *machine) {
 	u.focusScreen()
 }
 
-// powerOff turns the machine off
+// powerOff turns the machine off, and cancels the one being started
 func (u *ui) powerOff() {
+	if u.starting != nil {
+		u.starting = nil
+		u.showMessage("Canceled")
+		u.refreshMenus()
+	}
 	m := u.machine
-	if m == nil || u.starting {
+	if m == nil {
 		return
 	}
 	u.lastSettings = m.settings

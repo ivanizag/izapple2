@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,11 +36,29 @@ func (u *ui) saveConfiguration(win fyne.Window, settings map[string]string) {
 		return
 	}
 	u.chooseNewFile(win, "Save the configuration", "machine"+configFilter, func(path string) {
-		if err := izapple2.SaveConfiguration(path, settings); err != nil {
-			u.showError("The configuration can't be saved", err)
+		save := func(path string) {
+			if err := izapple2.SaveConfiguration(path, settings); err != nil {
+				u.showError("The configuration can't be saved", err)
+				return
+			}
+			u.showMessage("Configuration saved in " + path)
+		}
+		if strings.EqualFold(filepath.Ext(path), configFilter) {
+			save(path)
 			return
 		}
-		u.showMessage("Configuration saved in " + path)
+
+		// Without the extension it could not be found later. The dialog has
+		// already made an empty file with the other name.
+		if info, err := os.Stat(path); err == nil && info.Size() == 0 {
+			os.Remove(path)
+		}
+		path += configFilter
+		if _, err := os.Stat(path); err == nil {
+			u.showConfirm("Replace the file?", mediaTitle(path)+" already exists.", "Replace", func() { save(path) })
+			return
+		}
+		save(path)
 	})
 }
 
@@ -271,7 +290,16 @@ func (u *ui) editConfiguration(settings map[string]string, slot int) *configurat
 
 	start := widget.NewButtonWithIcon("Restart with these settings", iconPower, func() {
 		c.dialog.Hide()
-		u.start(c.settings)
+		u.startThen(c.settings, func(err error) {
+			if err == nil {
+				return
+			}
+			// Back to the dialog, with everything as it was
+			tab := c.tabs.SelectedIndex()
+			again := u.editConfiguration(c.settings, c.slot)
+			again.tabs.SelectIndex(tab)
+			u.showError("The machine can't be started", err)
+		})
 	})
 	start.Importance = widget.HighImportance
 	c.dialog = dialog.NewCustomWithoutButtons("Configure the machine", c.tabs, u.win)
@@ -464,10 +492,10 @@ func (c *configurator) buildMachineTab() {
 	c.machineTab.Add(scrolled(widget.NewForm(
 		hinted(widget.NewFormItem("Start from", model), "Choosing another one replaces all the settings"),
 		widget.NewFormItem("Name", name),
-		widget.NewFormItem("Board", c.selectField("board", []infoRow{
+		widget.NewFormItem("Board", c.selection(c.settings["board"], []infoRow{
 			{"2plus", boardNames["2plus"]}, {"2e", boardNames["2e"]},
 			{"base64a", boardNames["base64a"]}, {"basis108", boardNames["basis108"]},
-		})),
+		}, c.setBoard)),
 		widget.NewFormItem("Processor", c.selectField("cpu", []infoRow{
 			{"6502", "6502"}, {"65c02", "65C02, of the enhanced Apple //e"},
 		})),
@@ -494,6 +522,28 @@ func (c *configurator) buildMachineTab() {
 		)),
 	)))
 	c.machineTab.Refresh()
+}
+
+// setBoard changes the board and what is made for it: with the ROM of another one
+// it does not work
+func (c *configurator) setBoard(board string) {
+	if board == c.settings["board"] {
+		return
+	}
+	model := board
+	if board == "2e" {
+		model = defaultModel
+	}
+	settings, err := izapple2.GetModelConfiguration(model)
+	if err != nil {
+		c.u.showError("The board can't be changed", err)
+		return
+	}
+	c.settings["board"] = board
+	for _, setting := range []string{"rom", "charrom", "cpu", "ramworks", "rgb", "romx"} {
+		c.settings[setting] = settings[setting]
+	}
+	c.build()
 }
 
 func (c *configurator) modCheck(mod string, label string) fyne.CanvasObject {
