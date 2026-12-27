@@ -248,6 +248,13 @@ func (a *Apple2) loadRom(filename string) error {
 	}
 
 	size := len(data)
+	const kb = 1024
+	if size < 2*kb || size > 32*kb || size%256 != 0 {
+		return fmt.Errorf("%s is not a main ROM, it has %v bytes", filename, size)
+	}
+	if a.isApple2e && size < 16*kb {
+		return fmt.Errorf("%s is not a ROM for the Apple IIe, it has to be of 16 KB", filename)
+	}
 
 	if a.isApple2c && size == apple2cBankedRomSize {
 		// Two banks of 16 KB switched by $C028
