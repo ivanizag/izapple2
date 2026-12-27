@@ -36,6 +36,18 @@ func (l *marginLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	return size.AddWidthHeight(2*l.x, 2*l.y)
 }
 
+// newSelect returns a list to choose from, with the text to show when nothing is
+// chosen. widget.NewSelect always asks for the translation of its own text, that
+// Fyne does not have, and an error is logged on the computers not in English.
+func newSelect(options []string, placeHolder string) *widget.Select {
+	if placeHolder == "" {
+		placeHolder = "(Select one)"
+	}
+	s := &widget.Select{Options: options, PlaceHolder: placeHolder}
+	s.ExtendBaseWidget(s)
+	return s
+}
+
 // iconButton is a button with an icon and a tooltip. It does not take the focus
 // away from the screen of the machine as the buttons of the toolkit do.
 type iconButton struct {
