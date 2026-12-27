@@ -155,10 +155,14 @@ func (d *disketteWoz) writeBit(quarterTrack int, value bool, writing bool) {
 	}
 }
 
-// IsWriteProtected returns whether the diskette has its write protect tab on, or
-// there is nowhere to keep the changes
+// IsWriteProtected returns whether the diskette has its write protect tab on
 func (d *disketteWoz) IsWriteProtected() bool {
 	return d.data.IsWriteProtected()
+}
+
+// StoresChanges returns whether the changes go to the image or to an overlay
+func (d *disketteWoz) StoresChanges() bool {
+	return d.data.StoresChanges()
 }
 
 // Commit stores the track being written
