@@ -48,7 +48,8 @@ type drive interface {
 	// insertData inserts a disk already loaded from the path
 	insertData(path string, r *resource) error
 	getMediaName() string
-	isWriteProtected() bool
+	// storesChanges returns whether what is written to the disk is saved
+	storesChanges() bool
 	// flush stores what has been written and is still only in memory
 	flush()
 }
@@ -349,7 +350,7 @@ func (c *CardDisk2) processQ6Q7(in uint8) {
 		if !c.q7 { // Q6H-Q7L: Sense write protect / prewrite state
 			// Bit 7 of the control status register means write protected
 			c.dataLatch = 0
-			if d.isWriteProtected() {
+			if d.diskette.IsWriteProtected() {
 				c.dataLatch = 0x80
 			}
 		} else { // Q6H-Q7H: Load data into the controller
@@ -398,8 +399,8 @@ func (d *cardDisk2Drive) getMediaName() string {
 	return d.name.get()
 }
 
-func (d *cardDisk2Drive) isWriteProtected() bool {
-	return d.diskette != nil && d.diskette.IsWriteProtected()
+func (d *cardDisk2Drive) storesChanges() bool {
+	return d.diskette != nil && d.diskette.StoresChanges()
 }
 
 func (d *cardDisk2Drive) flush() {

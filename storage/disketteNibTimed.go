@@ -36,14 +36,21 @@ func (d *disketteNibTimed) Read(quarterTrack int, cycle uint64) uint8 {
 	return value
 }
 
-func (d *disketteNibTimed) Write(_ int, _ uint8, _ uint64) {
-	// Read only
+func (d *disketteNibTimed) Write(quarterTrack int, value uint8, _ uint64) {
+	panic("Write not implemented on time based disk implementation")
 }
 
+// IsWriteProtected returns false, nothing is written anyway
 func (d *disketteNibTimed) IsWriteProtected() bool {
-	return true
+	return false
 }
 
+// StoresChanges returns false, nothing is written
+func (d *disketteNibTimed) StoresChanges() bool {
+	return false
+}
+
+// Commit has nothing to store
 func (d *disketteNibTimed) Commit() {}
 
 func (d *disketteNibTimed) Is13Sectors() bool {
