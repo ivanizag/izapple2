@@ -64,9 +64,12 @@ func newCardBrainBoardIIBuilder() *cardBuilder {
 			var err error
 			c.highBank = false // Start with wozaniam by default
 			c.dip2 = paramsGetBool(params, "dip2")
-			c.forceBank, err = paramsGetInt(params, "bank")
-			if err != nil {
-				c.forceBank = noForceBank
+			c.forceBank = noForceBank
+			if params["bank"] != "no" {
+				c.forceBank, err = paramsGetIntInRange(params, "bank", 0, 3)
+				if err != nil {
+					return nil, err
+				}
 			}
 
 			// The ROM has:xaa-wozaniam xab-applesoft xac-wozaniam xad-integer

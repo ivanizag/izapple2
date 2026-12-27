@@ -42,11 +42,11 @@ func newMultiRomCardBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			var c MultiRomCard
 			var err error
-			c.basicBank, err = paramsGetInt(params, "basic")
+			c.basicBank, err = paramsGetIntInRange(params, "basic", 0, 1)
 			if err != nil {
 				return nil, err
 			}
-			c.f8Bank, err = paramsGetInt(params, "bank")
+			c.f8Bank, err = paramsGetIntInRange(params, "bank", 2, 7)
 			if err != nil {
 				return nil, err
 			}

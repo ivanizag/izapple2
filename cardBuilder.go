@@ -169,6 +169,18 @@ func setupCard(a *Apple2, slot int, paramString string, saveDir string) (Card, e
 		}
 	}
 
+	// The flags are only true or false
+	for name, defaultValue := range builder.fullDefaultParams() {
+		if defaultValue != "true" && defaultValue != "false" {
+			continue
+		}
+		value := strings.ToLower(strings.Trim(finalParams[name], "\""))
+		if value != "true" && value != "false" {
+			return nil, fmt.Errorf("%s has to be true or false, it is '%s'", name, finalParams[name])
+		}
+		finalParams[name] = value
+	}
+
 	// A card that writes to its disks and does not name a save directory of its
 	// own uses the one of the machine
 	if value, ok := finalParams[saveDirParamName]; ok && value == "" {
@@ -239,6 +251,15 @@ func paramsGetUInt8(params map[string]string, name string) (uint8, error) {
 	}
 	result, err := strconv.ParseUint(value, 10, 8)
 	return uint8(result), err
+}
+
+// paramsGetIntInRange returns a number that has to be between two values
+func paramsGetIntInRange(params map[string]string, name string, first int, last int) (int, error) {
+	value, err := paramsGetInt(params, name)
+	if err != nil || value < first || value > last {
+		return 0, fmt.Errorf("%s has to be a number from %v to %v, it is '%s'", name, first, last, params[name])
+	}
+	return value, nil
 }
 
 // Returns a 1 based array of bools

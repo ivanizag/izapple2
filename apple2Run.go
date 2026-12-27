@@ -15,6 +15,10 @@ const (
 	maxWaitDuration = 100 * time.Millisecond
 	cpuSpinLoops    = 100
 
+	// With very low speeds a few instructions take a long time. Stop to wait
+	// before it is so long that it would be skipped.
+	maxSpinDuration = 20 * time.Millisecond
+
 	// How often the commands are attended while the emulation is paused
 	pausedPollDuration = 20 * time.Millisecond
 )
@@ -75,11 +79,17 @@ func (a *Apple2) Start(paused bool) {
 	for {
 		// Run cpu steps
 		if !a.paused.Load() {
+			bp := a.cycleBreakpoint.Load()
+			start := a.cycles
 			for i := 0; i < cpuSpinLoops; i++ {
 				a.stepInstruction()
+				if bp != 0 && a.cycles >= bp ||
+					float64(a.cycles-start)*a.cycleDurationNs > float64(maxSpinDuration) {
+					break
+				}
 			}
 
-			if bp := a.cycleBreakpoint.Load(); bp != 0 && a.cycles >= bp {
+			if bp != 0 && a.cycles >= bp {
 				a.breakPoint.Store(true)
 				a.cycleBreakpoint.Store(0)
 				a.paused.Store(true)
@@ -95,6 +105,7 @@ func (a *Apple2) Start(paused bool) {
 		case commandOutcomeResync:
 			referenceTime = time.Now()
 			speedReferenceTime = referenceTime
+			speedReferenceCycles = a.cycles
 		}
 
 		if a.cycleDurationNs != 0 && a.fastRequestsCounter <= 0 {

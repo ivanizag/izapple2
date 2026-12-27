@@ -175,6 +175,13 @@ func configure(configuration *configuration) (*Apple2, error) {
 	return &a, nil
 }
 
+// Limits for the speed of the machine. Below the minimum a single instruction
+// takes too long to be waited for.
+const (
+	minClockMhz = 0.001
+	maxClockMhz = 100_000
+)
+
 // SetClockSpeed changes the speed of the machine. It can be 'ntsc', 'pal',
 // 'full' or the speed in MHz. To be called only from the emulation goroutine
 // once the machine is running.
@@ -187,8 +194,8 @@ func (a *Apple2) SetClockSpeed(speed string) error {
 		a.cycleDurationNs = 1000.0 / cpuClockEuroMhz
 	} else {
 		clockMhz, err := strconv.ParseFloat(speed, 64)
-		if err != nil || !(clockMhz > 0) {
-			return fmt.Errorf("invalid clock speed: %s", speed)
+		if err != nil || !(clockMhz >= minClockMhz && clockMhz <= maxClockMhz) {
+			return fmt.Errorf("invalid clock speed: %s, it has to be from %v to %v MHz, or 'full'", speed, minClockMhz, maxClockMhz)
 		}
 		a.cycleDurationNs = 1000.0 / clockMhz
 	}

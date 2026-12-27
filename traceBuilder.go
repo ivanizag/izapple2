@@ -59,12 +59,12 @@ func getTracerFactory() map[string]*traceBuilder {
 	}
 	tracerFactory["ss"] = &traceBuilder{
 		name:        "ss",
-		description: "Trace sotfswiches calls",
+		description: "Trace softswitches calls",
 		connectFunc: func(a *Apple2) { a.io.setTrace(true) },
 	}
 	tracerFactory["ssreg"] = &traceBuilder{
 		name:        "ssreg",
-		description: "Trace sotfswiches registrations",
+		description: "Trace softswitches registrations",
 		connectFunc: func(a *Apple2) { a.io.setTraceRegistrations(true) },
 	}
 	tracerFactory["panicss"] = &traceBuilder{
@@ -87,8 +87,8 @@ func getTracerFactory() map[string]*traceBuilder {
 		description:     "Trace CPM BDOS calls skipping terminal IO",
 		executionTracer: newTraceCpm(true),
 	}
-	tracerFactory["cpm"] = &traceBuilder{
-		name:            "cpm",
+	tracerFactory["cpmfull"] = &traceBuilder{
+		name:            "cpmfull",
 		description:     "Trace CPM BDOS calls",
 		executionTracer: newTraceCpm(false),
 	}
@@ -134,10 +134,16 @@ func setupTracers(a *Apple2, paramString string) error {
 // goroutine once the machine is running.
 func (a *Apple2) SetTracers(names []string) error {
 	factory := getTracerFactory()
+	enabled := make([]string, 0, len(names))
 	for _, name := range names {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "" || name == "none" || slices.Contains(enabled, name) {
+			continue
+		}
 		if _, ok := factory[name]; !ok {
 			return fmt.Errorf("unknown tracer %s", name)
 		}
+		enabled = append(enabled, name)
 	}
 
 	a.tracers = nil
@@ -146,7 +152,7 @@ func (a *Apple2) SetTracers(names []string) error {
 	a.io.setTrace(false)
 	a.io.setTraceRegistrations(false)
 	a.io.setPanicNotImplemented(false)
-	return setupTracers(a, strings.Join(names, ","))
+	return setupTracers(a, strings.Join(enabled, ","))
 }
 
 func (a *Apple2) addTracer(tracer executionTracer) {

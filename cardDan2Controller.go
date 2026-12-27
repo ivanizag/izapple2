@@ -65,14 +65,20 @@ func newCardDan2ControllerBuilder() *cardBuilder {
 			c.slotA = &cardDan2ControllerSlot{}
 			c.slotA.card = &c
 			c.slotA.path = paramsGetPath(params, "slot1")
-			num, _ := paramsGetUInt8(params, "slot1file")
+			num, err := paramsGetIntInRange(params, "slot1file", 0, 9)
+			if err != nil {
+				return nil, err
+			}
 			c.slotA.fileNo = uint8(num)
 			c.slotA.initializeDrive()
 
 			c.slotB = &cardDan2ControllerSlot{}
 			c.slotB.card = &c
 			c.slotB.path = paramsGetPath(params, "slot2")
-			num, _ = paramsGetUInt8(params, "slot2file")
+			num, err = paramsGetIntInRange(params, "slot2file", 0, 9)
+			if err != nil {
+				return nil, err
+			}
 			c.slotB.fileNo = uint8(num)
 			c.slotB.initializeDrive()
 
@@ -80,7 +86,7 @@ func newCardDan2ControllerBuilder() *cardBuilder {
 			if c.improved {
 				romFilename = "<internal>/Apple2CardFirmwareImproved.bin"
 			}
-			err := c.loadRomFromResource(romFilename, cardRomSimple)
+			err = c.loadRomFromResource(romFilename, cardRomSimple)
 			if err != nil {
 				return nil, err
 			}

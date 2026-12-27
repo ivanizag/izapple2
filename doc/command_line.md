@@ -109,7 +109,7 @@ Common cards include:
 - `language` - Language card (16KB RAM expansion)
 - `empty` - No card installed
 
-For a complete list of available cards and their parameters, see the individual card documentation files in the `doc/` directory or run:
+For a complete list of available cards and their parameters, run:
 
 ```bash
 izapple2 -h
@@ -153,7 +153,7 @@ An overlay carries a checksum of the image it was made from and is refused if it
 does not match, so it is never applied to a different disk that happens to have
 the same name.
 
-The cards that write to their disks, `diskii`, `smartport` and `prodos`, take a
+The cards that write to their disks, `diskii`, `smartport` and `prodosblock`, take a
 `savedir` parameter of their own. It defaults to the `-saveDir` of the machine,
 and `none` writes back to the image even when the machine has one:
 
@@ -288,7 +288,7 @@ Usage:  izapple2 [file]
   -model string
     	set base model, 'none' to give the board, rom and charrom as parameters (default "2enh")
   -mods string
-    	comma separated list of mods applied to the board, available mods are 'shift', 'four-colors
+    	comma separated list of mods applied to the board, the one available is 'four-colors'
   -nsc string
     	add a DS1216 No-Slot-Clock on the main ROM (use 'main') or a slot ROM (default "main")
   -profile
@@ -383,17 +383,18 @@ The available cards are:
   z80softcard2: Microsoft Z80 SoftCard II to run CP/M
 
 The available tracers are:
-  cpm: Trace CPM BDOS calls
+  cpm: Trace CPM BDOS calls skipping terminal IO
   cpm65: Trace CPM65 BDOS calls skipping terminal IO
   cpm65full: Trace CPM65 BDOS calls
+  cpmfull: Trace CPM BDOS calls
   cpu: Trace CPU execution
   mli: Trace ProDOS MLI calls
   mos: Trace MOS calls with Applecorn skipping terminal IO
   mosfull: Trace MOS calls with Applecorn
   panicss: Panic on unimplemented softswitches
   rom: Trace monitor ROM calls
-  ss: Trace sotfswiches calls
-  ssreg: Trace sotfswiches registrations
+  ss: Trace softswitches calls
+  ssreg: Trace softswitches registrations
   ucsd: Trace UCSD system calls
 
 ```
@@ -467,7 +468,7 @@ izapple2 mydisk.dsk
 izapple2 boot.dsk data1.dsk data2.dsk
 
 # Combine positional arguments with slot configuration
-izapple2 boot.dsk -s7 smartport,image1="harddisk.po"
+izapple2 -s7 smartport,image1="harddisk.po" boot.dsk
 ```
 
 ## Tips

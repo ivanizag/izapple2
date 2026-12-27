@@ -2,6 +2,7 @@ package izapple2
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/ivanizag/izapple2/screen"
@@ -116,16 +117,14 @@ func (a *Apple2) Disassemble(address uint16, count int) []Instruction {
 	a.cpu.SetMemory(view)
 	defer a.cpu.SetMemory(a.cpuMemory)
 
-	const maxInstructionSize = 3
 	isSafe := func(address uint16) bool {
 		return address < 0xc000 || address > addressLimitIO && address != ioC8Off
 	}
 
-	instructions := make([]Instruction, 0, count)
+	instructions := make([]Instruction, 0, max(count, 0))
 	start := address
 	for range count {
-		last := address + maxInstructionSize - 1
-		if last < address || !isSafe(address) || !isSafe(address+1) || !isSafe(last) {
+		if !isSafe(address) {
 			break
 		}
 		if address > addressLimitIO && address <= addressLimitSlots && address>>8 != start>>8 {
@@ -136,6 +135,10 @@ func (a *Apple2) Disassemble(address uint16, count int) []Instruction {
 		if next == address {
 			next++ // Unknown opcode
 		}
+		size := next - address
+		if last := next - 1; last < address || !isSafe(last) {
+			break
+		}
 
 		// The line is "0x1234 LDA $1234,X  : [1 2 3]"
 		_, text, _ := strings.Cut(line, " ")
@@ -143,14 +146,35 @@ func (a *Apple2) Disassemble(address uint16, count int) []Instruction {
 			text = text[:i]
 		}
 
-		instruction := Instruction{Address: address, Text: strings.TrimSpace(text)}
-		for i := address; i < next; i++ {
-			instruction.Bytes = append(instruction.Bytes, view.PeekCode(i))
+		instruction := Instruction{Address: address}
+		for i := range size {
+			instruction.Bytes = append(instruction.Bytes, view.PeekCode(address+i))
 		}
+		instruction.Text = clarifyInstruction(strings.TrimSpace(text), instruction.Bytes, next)
 		instructions = append(instructions, instruction)
+		if next < address {
+			break // That was the end of the memory
+		}
 		address = next
 	}
 	return instructions
+}
+
+var branchOffset = regexp.MustCompile(`\*?[+-][0-9a-f]+$`)
+
+// clarifyInstruction puts the address where a branch goes instead of how far it
+// is. The disassembler also has a name of the 65816 for an opcode, that is there
+// for the software that looks for that processor.
+func clarifyInstruction(text string, bytes []uint8, next uint16) string {
+	const bbs3 = 0xbf
+	if bytes[0] == bbs3 && len(bytes) == 3 {
+		text = strings.Replace(text, "XCE", "BBS3", 1)
+	}
+	if branchOffset.MatchString(text) {
+		target := next + uint16(int8(bytes[len(bytes)-1]))
+		text = branchOffset.ReplaceAllString(text, fmt.Sprintf("$$%04x", target))
+	}
+	return text
 }
 
 // SoftSwitch is the state of a switch of the machine

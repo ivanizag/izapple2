@@ -260,7 +260,7 @@ func setupFlags(models *configurationModels, configuration *configuration) error
 		confCharRom:    "rom file for the character generator",
 		confCpu:        "cpu type, can be '6502' or '65c02'",
 		confSpeed:      "cpu speed in Mhz, can be 'ntsc', 'pal', 'full' or a decimal nunmber",
-		confMods:       "comma separated list of mods applied to the board, available mods are 'shift', 'four-colors",
+		confMods:       "comma separated list of mods applied to the board, the one available is 'four-colors'",
 		confRamworks:   "memory to use with RAMWorks card, max is 16384",
 		confNsc:        "add a DS1216 No-Slot-Clock on the main ROM (use 'main') or a slot ROM",
 		confTrace:      "trace CPU execution with one or more comma separated tracers",
@@ -520,6 +520,9 @@ func expandSlotConfiguration(configString string) (string, error) {
 
 		// Try to load as diskette
 		_, err := LoadDiskette(filename, "")
+		if errors.Is(err, os.ErrNotExist) && !strings.ContainsAny(filename, "./\\") {
+			return "", fmt.Errorf("there is no card, disk or file named '%s'", filename)
+		}
 		if err == nil {
 			diskettes = append(diskettes, part) // Keep original part (may have quotes)
 		} else {

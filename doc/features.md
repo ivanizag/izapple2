@@ -22,7 +22,7 @@
 - Emulated extension cards:
   - DiskII controller (state machine based for WOZ files)
   - 16Kb Language Card
-  - 256Kb Saturn RAM
+  - 128Kb Saturn RAM
   - Parallel Printer Interface card
   - 1Mb Memory Expansion Card (slinky)
   - RAMWorks style expansion Card (up to 16MB additional) (Apple //e only)

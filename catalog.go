@@ -199,11 +199,12 @@ func formatConfiguration(settings map[string]string) string {
 	}
 	slices.Sort(keys)
 
+	oneLine := strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 	var out strings.Builder
-	fmt.Fprintf(&out, "%s: %s\n", confName, settings[confName])
+	fmt.Fprintf(&out, "%s: %s\n", confName, oneLine.Replace(settings[confName]))
 	fmt.Fprintf(&out, "%s: %s\n", confParent, baseConfiguration)
 	for _, key := range keys {
-		fmt.Fprintf(&out, "%s: %s\n", key, settings[key])
+		fmt.Fprintf(&out, "%s: %s\n", key, oneLine.Replace(settings[key]))
 	}
 	return out.String()
 }
