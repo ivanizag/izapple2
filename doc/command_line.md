@@ -480,17 +480,18 @@ The available cards are:
   z80softcard2: Microsoft Z80 SoftCard II to run CP/M
 
 The available tracers are:
-  cpm: Trace CPM BDOS calls
+  cpm: Trace CPM BDOS calls skipping terminal IO
   cpm65: Trace CPM65 BDOS calls skipping terminal IO
   cpm65full: Trace CPM65 BDOS calls
+  cpmfull: Trace CPM BDOS calls
   cpu: Trace CPU execution
   mli: Trace ProDOS MLI calls
   mos: Trace MOS calls with Applecorn skipping terminal IO
   mosfull: Trace MOS calls with Applecorn
   panicss: Panic on unimplemented softswitches
   rom: Trace monitor ROM calls
-  ss: Trace sotfswiches calls
-  ssreg: Trace sotfswiches registrations
+  ss: Trace softswitches calls
+  ssreg: Trace softswitches registrations
   ucsd: Trace UCSD system calls
 
 ```
