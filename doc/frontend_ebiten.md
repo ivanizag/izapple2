@@ -13,7 +13,7 @@ graphics developer files. See
 for the list of packages of your distribution. On Windows it needs nothing.
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2ebiten
 go build .
 ```

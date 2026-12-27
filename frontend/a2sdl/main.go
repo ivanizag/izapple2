@@ -168,12 +168,6 @@ func sdlRun(a *izapple2.Apple2) {
 	case <-ended:
 	case <-time.After(2 * time.Second):
 	}
-
-	// Give the machine the time to save the disks
-	select {
-	case <-ended:
-	case <-time.After(2 * time.Second):
-	}
 }
 
 ///////////////////////////////////////

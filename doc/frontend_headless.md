@@ -10,7 +10,7 @@ test, or for looking at what a machine does without watching it happen.
 Nothing to install besides Go:
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/headless
 go build .
 ```
@@ -19,7 +19,7 @@ go build .
 
 ``` terminal
 casa@servidor:~$ ./headless
-* run 10000
+* run 12000
 * text
 * type 10 PRINT "HELLO WORLD"
 * enter
@@ -61,7 +61,7 @@ running yet.
 `run` is the useful one for a script. It asks for full speed, sets a breakpoint
 that many cycles ahead and waits, so a DOS 3.3 boot is over in a moment and the
 prompt comes back exactly when it is done. A DOS 3.3 boot from a diskette
-spends some five million cycles, so `run 10000` covers it.
+spends some eleven million cycles, so `run 12000` covers it.
 
 The `help` the program prints is ahead of what it does in a few places: there
 is no `stop` (it is `pause`) and no `gifm`, and `png`, `pngm` and `gif` take no

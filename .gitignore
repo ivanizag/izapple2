@@ -26,3 +26,9 @@ printer.out
 coverage.out
 test.out
 .claude
+frontend/console/console
+frontend/a2ebiten/a2ebiten
+/snapshot.png
+/snapshot.gif
+*.ovl
+screen/test_resources/*_new.png

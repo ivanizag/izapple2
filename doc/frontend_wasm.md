@@ -13,7 +13,7 @@ amount to build: it is the only frontend that needs Node besides Go.
 You need Go and Node 18 or newer.
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2wasm
 npm install
 npm run build

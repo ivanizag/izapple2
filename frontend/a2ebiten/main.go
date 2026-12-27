@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"image/color"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/ivanizag/izapple2"
@@ -26,6 +28,8 @@ type Game struct {
 	dropTargets *ebitenDropTargets
 	fontSource  *text.GoTextFaceSource
 
+	signals chan os.Signal
+
 	paused bool
 	title  string
 
@@ -42,8 +46,13 @@ const (
 var hudColor = color.RGBA{208, 241, 141, 255} // Yellow
 
 func (g *Game) Update() error {
+	select {
+	case <-g.signals:
+		return ebiten.Termination // The same way out as closing the window
+	default:
+	}
+
 	g.keyboard.update()
-	g.speaker.update()
 	g.updateMouse()
 	g.dropTargets.update()
 
@@ -101,7 +110,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	if g.keyboard.showFreq {
-		msg := fmt.Sprintf("%0.2f Hz, FPS %0.0f", g.freq, ebiten.ActualFPS())
+		msg := fmt.Sprintf("%0.2f MHz, FPS %0.0f", g.freq, ebiten.ActualFPS())
 		op := &text.DrawOptions{}
 		op.GeoM.Translate(20, 20)
 		op.ColorScale.ScaleWithColor(hudColor)
@@ -149,8 +158,11 @@ func ebitenRun(a *izapple2.Apple2) {
 		speaker:     newEbitenAudio(a),
 		mouse:       shared.NewMouse(),
 		dropTargets: newEbitenDropTargets(a),
+		signals:     make(chan os.Signal, 1),
 	}
 	a.SetMouseProvider(game.mouse)
+	signal.Notify(game.signals, os.Interrupt, syscall.SIGTERM)
+	game.speaker.start()
 
 	var err error
 	game.fontSource, err = text.NewGoTextFaceSource(bytes.NewReader(fonts.MPlus1pRegular_ttf))

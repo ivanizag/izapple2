@@ -198,12 +198,10 @@ func SaveGif(a *izapple2.Apple2, filename string) error {
 	planned := time.Now()
 	for range frames {
 		lapse := time.Until(planned)
-		fmt.Printf("%v\n", lapse)
 		if lapse > 0 {
 			time.Sleep(lapse)
 		}
 
-		fmt.Printf("%v\n", time.Now())
 		img := screen.SnapshotPaletted(a.GetVideoSource(), screen.ScreenModeColorScanlines)
 		animation.Image = append(animation.Image, img)
 		animation.Delay = append(animation.Delay, delayHundredsS)
