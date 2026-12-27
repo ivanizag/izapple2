@@ -30,6 +30,7 @@ type Apple2 struct {
 	isFourColors    bool // An Apple II without the 6 color mod
 	usesMouse       bool
 	commands        commandQueue
+	cpuMemory       iz6502.Memory // What the processor reads, the mmu or something before it
 
 	dmaActive bool
 	dmaSlot   int

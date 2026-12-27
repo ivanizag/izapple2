@@ -65,19 +65,27 @@ type DriveInfo struct {
 }
 
 // GetRemovableMediaDrives returns the drives a file can be loaded on, in the
-// order SendLoadDisk() addresses them. The frontends use it to show where a
-// dragged file can be dropped and what each drive has inserted.
+// order SendLoadDisk() addresses them, and what they are doing. To be called
+// only from the emulation goroutine.
 func (a *Apple2) GetRemovableMediaDrives() []DriveInfo {
+	drives := a.GetRemovableMedia()
+	for i, d := range a.removableMediaDrives {
+		drives[i].Spinning, drives[i].Track = d.activity()
+	}
+	return drives
+}
+
+// GetRemovableMedia is GetRemovableMediaDrives without what the drives are doing.
+// It can be called from any goroutine. The frontends use it to show where a
+// dragged file can be dropped and what each drive has inserted.
+func (a *Apple2) GetRemovableMedia() []DriveInfo {
 	drives := make([]DriveInfo, len(a.removableMediaDrives))
 	for i, d := range a.removableMediaDrives {
-		spinning, track := d.activity()
 		drives[i] = DriveInfo{
-			Label:    d.label,
-			Media:    d.drive.getMediaName(),
-			Slot:     d.slot,
-			Drive:    d.number,
-			Spinning: spinning,
-			Track:    track,
+			Label: d.label,
+			Media: d.drive.getMediaName(),
+			Slot:  d.slot,
+			Drive: d.number,
 		}
 	}
 	return drives

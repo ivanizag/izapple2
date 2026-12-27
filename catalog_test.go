@@ -39,7 +39,7 @@ func TestSavedConfigurationIsLoadedBack(t *testing.T) {
 	}
 	settings["name"] = "My machine"
 	settings["speed"] = "2.5"
-	settings["s6"] = `diskii,disk1="a,b.dsk"`
+	settings["s6"] = `diskii,disk1="/disks/a,b.dsk"`
 
 	filename := filepath.Join(t.TempDir(), "mine.cfg")
 	err = SaveConfiguration(filename, settings)

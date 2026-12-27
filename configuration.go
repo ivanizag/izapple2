@@ -207,6 +207,13 @@ func (c *configurationModels) getWithParents(name string, children []string) (*c
 		}
 		parentName = baseConfiguration
 	}
+	if _, isModel := c.preconfiguredConfigs[parentName]; !isModel && parentName != noModel &&
+		strings.HasSuffix(strings.ToLower(parentName), configSuffix) && !filepath.IsAbs(parentName) {
+		// The parent can be next to the file that names it
+		if sibling := filepath.Join(filepath.Dir(name), parentName); isFile(sibling) {
+			parentName = sibling
+		}
+	}
 
 	parent, err := c.getWithParents(parentName, children)
 	if err != nil {
@@ -215,6 +222,11 @@ func (c *configurationModels) getWithParents(name string, children []string) (*c
 
 	result := mergeConfigs(parent, config)
 	return result, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func (c *configurationModels) availableModels() []string {
@@ -389,7 +401,13 @@ func processPositionalFilenames(config *configuration, filenames []string) error
 	if len(blockDevices) > 8 {
 		return fmt.Errorf("up to 8 block devices can be loaded, %v found", len(blockDevices))
 	}
-	if len(blockDevices) > 0 {
+	if len(diskettes) > 2 && len(blockDevices) > 2 {
+		return fmt.Errorf("there is no slot for %v diskettes and %v block devices", len(diskettes), len(blockDevices))
+	}
+	if len(diskettes) > 2 && len(blockDevices) == 2 {
+		// The slot 5 has diskettes, the two that ProDOS can see fit in slot 7
+		setSlotMedia(config, confS7, "smartport", "image", 1, blockDevices)
+	} else if len(blockDevices) > 0 {
 		setSlotMedia(config, confS7, "smartport", "image", 1, blockDevices[:1])
 		if len(blockDevices) > 1 {
 			setSlotMedia(config, confS5, "smartport", "image", 2, blockDevices[1:])

@@ -74,6 +74,9 @@ You can create custom model configuration files (`.cfg` format) and load them by
 izapple2 -model=myconfig.cfg
 ```
 
+The `parent` of a configuration can be a model or another `.cfg` file, looked for
+in the current directory and next to the file that names it.
+
 Set the `IZAPPLE2_CUSTOM_MODEL` environment variable to specify a default location for custom model files.
 
 ## Slot Configuration
@@ -191,7 +194,8 @@ The emulator automatically:
 1. Detects whether each file is a diskette (`.dsk`, `.do`, `.po` in diskette format), a tape recording (`.wav`) or block device
 2. Creates the appropriate card configuration:
    - **Diskettes** → `diskii` card in slot 6 (first two) and slot 5 (next two)
-   - **Block devices** → `smartport` card in slot 7 (first) and slot 5 (remaining)
+   - **Block devices** → `smartport` card in slot 7 (first) and slot 5 (remaining). With three or
+     four diskettes the slot 5 is taken, and up to two block devices go in slot 7
    - **WAV files** → cassette tape input, as with the `-tape` flag
 
 If a tape is the only file provided, no disk card is configured so that the machine goes directly to the BASIC prompt, ready to `LOAD` from the tape.

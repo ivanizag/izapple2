@@ -300,10 +300,15 @@ func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8, disks int) []uint8 
 		0xd0, 0x36, // BNE bootcode, there is no space for a jmp
 	})
 
+	if proDOSBlockDeviceType == 0 {
+		data[0x08] = 0xf0 // BEQ bootcode, the last LDA has set the zero flag
+	}
+
 	if slot == 7 {
 		// It should be 0 for SmartPort, but with 0 it's not bootable with the II+ ROM
 		// See http://www.1000bit.it/support/manuali/apple/technotes/udsk/tn.udsk.2.html
 		data[0x07] = 0x3c
+		data[0x08] = 0xd0 // BNE bootcode
 	}
 
 	copy(data[0x0a:], []uint8{
@@ -343,8 +348,19 @@ func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8, disks int) []uint8 
 		0x85, 0x45, // STA $45 ; Dest HI($0800)
 
 		0xad, ssBase, 0xc0, // LDA $C0n1 ;Call to softswitch 0.
+		0xd0, 0x05, // BNE nodisk
 		0xa2, uint8(slot << 4), // LDX $s7 ; Slot on hign nibble of X
 		0x4c, 0x01, 0x08, // JMP $801 ; Jump to loaded boot sector
+
+		// nodisk: if the autostart ROM is looking for a disk, on $00 and $01
+		// there is the address of this slot. Let it go on with the next one.
+		0xa5, 0x00, // LDA $00
+		0xd0, 0x09, // BNE basic
+		0xa5, 0x01, // LDA $01
+		0xc9, 0xc0 + uint8(slot), // CMP #$Cs
+		0xd0, 0x03, // BNE basic
+		0x4c, 0xba, 0xfa, // JMP $FABA ; SLOOP on the monitor
+		0x4c, 0x00, 0xe0, // basic: JMP $E000
 	})
 
 	// Prodos entrypoint body

@@ -4,6 +4,9 @@ import (
 	"errors"
 )
 
+// ErrNotDiskette is the error for the files that are not a diskette
+var ErrNotDiskette = errors.New("diskette format not supported")
+
 // Diskette represents a diskette and it's RW mechanism
 type Diskette interface {
 	PowerOn(cycle uint64)
@@ -78,5 +81,5 @@ func MakeDiskette(data []byte, filename string, writeable bool, overlayFilename 
 		return newDisquetteWoz(f)
 	}
 
-	return nil, errors.New("diskette format not supported")
+	return nil, ErrNotDiskette
 }

@@ -75,6 +75,8 @@ func configure(configuration *configuration) (*Apple2, error) {
 		return nil, fmt.Errorf("cpu %s not supported, must be '6502' or '65c02'", cpu)
 	}
 
+	a.cpuMemory = a.mmu
+
 	err = a.loadRom(configuration.get(confRom))
 	if err != nil {
 		return nil, err
@@ -202,6 +204,12 @@ func (a *Apple2) SetForceCaps(value bool) {
 	a.forceCaps = value
 }
 
+// setProcessorMemory places something between the processor and the memory
+func (a *Apple2) setProcessorMemory(memory iz6502.Memory) {
+	a.cpuMemory = memory
+	a.cpu.SetMemory(memory)
+}
+
 func (a *Apple2) loadRom(filename string) error {
 	if filename == "<custom>" {
 		switch a.board {
@@ -220,6 +228,13 @@ func (a *Apple2) loadRom(filename string) error {
 	}
 
 	size := len(data)
+	const kb = 1024
+	if size < 2*kb || size > 32*kb || size%256 != 0 {
+		return fmt.Errorf("%s is not a main ROM, it has %v bytes", filename, size)
+	}
+	if a.isApple2e && size < 16*kb {
+		return fmt.Errorf("%s is not a ROM for the Apple IIe, it has to be of 16 KB", filename)
+	}
 
 	romBase := 0x10000 - size
 	a.mmu.physicalROM = newMemoryRangeROM(uint16(romBase), data, "Main ROM")

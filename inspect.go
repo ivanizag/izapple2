@@ -41,7 +41,7 @@ func (a *Apple2) Peek(address uint16) uint8 {
 	if address >= 0xc000 && address < 0xd000 {
 		return 0
 	}
-	return a.mmu.Peek(address)
+	return a.mmu.inspect(address)
 }
 
 // GetPC returns the program counter of the processor
@@ -111,11 +111,10 @@ type Instruction struct {
 // memory banks as they are now. It stops before going where a read could change
 // the state of the machine: the soft switches and the page of another slot.
 func (a *Apple2) Disassemble(address uint16, count int) []Instruction {
-	// Fetching from the slots area selects the owner of the expansion ROM
-	activeSlot, intC8ROMActive := a.mmu.activeSlot, a.mmu.intC8ROMActive
-	defer func() {
-		a.mmu.activeSlot, a.mmu.intC8ROMActive = activeSlot, intC8ROMActive
-	}()
+	// The disassembler reads as the processor does, and that can change things
+	view := memoryView{a.mmu}
+	a.cpu.SetMemory(view)
+	defer a.cpu.SetMemory(a.cpuMemory)
 
 	const maxInstructionSize = 3
 	isSafe := func(address uint16) bool {
@@ -146,7 +145,7 @@ func (a *Apple2) Disassemble(address uint16, count int) []Instruction {
 
 		instruction := Instruction{Address: address, Text: strings.TrimSpace(text)}
 		for i := address; i < next; i++ {
-			instruction.Bytes = append(instruction.Bytes, a.mmu.PeekCode(i))
+			instruction.Bytes = append(instruction.Bytes, view.PeekCode(i))
 		}
 		instructions = append(instructions, instruction)
 		address = next

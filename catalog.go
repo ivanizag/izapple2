@@ -2,6 +2,7 @@ package izapple2
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -136,9 +137,53 @@ func AddMediaToConfiguration(settings map[string]string, filenames []string) err
 }
 
 // SaveConfiguration writes the settings to a .cfg file that can be used as a
-// custom model
+// custom model from any folder
 func SaveConfiguration(filename string, settings map[string]string) error {
-	return os.WriteFile(filename, []byte(formatConfiguration(settings)), 0644)
+	return os.WriteFile(filename, []byte(formatConfiguration(WithAbsolutePaths(settings))), 0644)
+}
+
+// WithAbsolutePaths returns the settings with the files relative to the current
+// folder changed to have the full path, to use them later from another one
+func WithAbsolutePaths(settings map[string]string) map[string]string {
+	settings = maps.Clone(settings)
+	for _, key := range []string{confRom, confCharRom, confTape, strings.ToLower(confSaveDir)} {
+		if value, ok := settings[key]; ok {
+			settings[key] = absolutePath(value)
+		}
+	}
+
+	for slot := range 8 {
+		key := fmt.Sprintf("s%v", slot)
+		card, params := ParseSlotConfiguration(settings[key])
+		changed := false
+		for name, value := range params {
+			if absolute := absolutePath(value); isPathParam(name) && absolute != value {
+				params[name] = absolute
+				changed = true
+			}
+		}
+		if changed {
+			settings[key] = FormatSlotConfiguration(card, params)
+		}
+	}
+	return settings
+}
+
+func isPathParam(name string) bool {
+	name = strings.TrimRight(name, "12345678")
+	return slices.Contains([]string{"disk", "image", "slot", "rom", "charmap", "file", saveDirParamName}, name)
+}
+
+func absolutePath(path string) string {
+	if path == "" || path == "none" || strings.HasPrefix(path, "<") || strings.HasPrefix(path, "~") ||
+		isHTTPResource(path) || applyDiskAliases(path) != path {
+		return path
+	}
+	absolute, err := filepath.Abs(normalizeFilename(path))
+	if err != nil {
+		return path
+	}
+	return absolute
 }
 
 func formatConfiguration(settings map[string]string) string {

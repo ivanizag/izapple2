@@ -142,7 +142,7 @@ func (c *CardDisk2Sequencer) setTrackTracer(tt trackTracer) {
 func (c *CardDisk2Sequencer) assign(a *Apple2, slot int) {
 	for i := range c.drive {
 		a.registerRemovableMediaDrive(&c.drive[i], slot, i+1, func() (bool, float64) {
-			return c.drive[i].enabled, float64(c.drive[i].currentQuarterTrack) / 4
+			return c.drive[i].enabled && c.isMotorOn(), float64(c.drive[i].currentQuarterTrack) / 4
 		})
 	}
 
@@ -171,6 +171,12 @@ func (c *CardDisk2Sequencer) assign(a *Apple2, slot int) {
 	}, "DISK2SEQ")
 
 	c.cardBase.assign(a, slot)
+}
+
+// isMotorOn returns whether the motor is on now. The state of the card is only
+// updated when the software uses it, and the motor stops by itself.
+func (c *CardDisk2Sequencer) isMotorOn() bool {
+	return c.q[4] || c.a.GetCycles()<<1 < c.lastCycle+c.motorDelay
 }
 
 func (c *CardDisk2Sequencer) catchUp(data uint8) {

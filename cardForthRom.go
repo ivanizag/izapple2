@@ -74,6 +74,13 @@ func (c *CardForthRom) peek(address uint16) uint8 {
 	return c.a.mmu.physicalROM.peek(address)
 }
 
+func (c *CardForthRom) inspect(address uint16) uint8 {
+	if address <= forthRomCardLimit {
+		return c.forthRom.peek(address)
+	}
+	return inspectMemory(c.a.mmu.physicalROM, address)
+}
+
 func (c *CardForthRom) poke(address uint16, value uint8) {
 	// It's a ROM card, writes are ignored
 }

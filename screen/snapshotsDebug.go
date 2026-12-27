@@ -27,6 +27,8 @@ func SnapshotParts(vs VideoSource, screenMode int) *image.RGBA {
 
 	if videoBase == VideoText40RGB {
 		snapAux = snapshotText40RGBColors(vs, isSecondPage)
+	} else if videoBase == VideoText80 {
+		snapAux = snapshotByMode(vs, VideoText80|modifiers, screenMode)
 	} else {
 		switch mixMode {
 		case VideoMixText80:
