@@ -69,7 +69,7 @@ func newCardLironBuilder() *cardBuilder {
 			traceHD := paramsGetBool(params, "tracehd")
 			saveDirectory := paramsGetSaveDir(params)
 			for i := 1; i <= lironMaxUnits; i++ {
-				image := paramsGetPath(params, "image"+strconv.Itoa(i))
+				image := applyDiskAliases(paramsGetPath(params, "image"+strconv.Itoa(i)))
 				if image != "" {
 					device, err := NewSmartPortHardDisk(image, saveDirectory)
 					if err != nil {

@@ -54,7 +54,7 @@ func newCardSmartPortStorageBuilder() *cardBuilder {
 			traceHD := paramsGetBool(params, "tracehd")
 			saveDirectory := paramsGetSaveDir(params)
 			for i := 1; i <= 8; i++ {
-				image := paramsGetPath(params, "image"+strconv.Itoa(i))
+				image := applyDiskAliases(paramsGetPath(params, "image"+strconv.Itoa(i)))
 				if image != "" {
 					err := c.LoadImage(image, traceHD, saveDirectory)
 					if err != nil {
@@ -82,7 +82,7 @@ func newCardProDOSBlockStorageBuilder() *cardBuilder {
 			traceHD := paramsGetBool(params, "tracehd")
 			saveDirectory := paramsGetSaveDir(params)
 			for i := 1; i <= 8; i++ {
-				image := paramsGetPath(params, "image"+strconv.Itoa(i))
+				image := applyDiskAliases(paramsGetPath(params, "image"+strconv.Itoa(i)))
 				if image != "" {
 					err := c.LoadImage(image, traceHD, saveDirectory)
 					if err != nil {

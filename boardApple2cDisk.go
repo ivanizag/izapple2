@@ -85,7 +85,7 @@ func newCardDiskIIcBuilder() *cardBuilder {
 			c.bus.trace = paramsGetBool(params, "tracesp")
 			traceHD := paramsGetBool(params, "tracehd")
 			for i := 1; i <= iicDiskMaxUnits; i++ {
-				image := paramsGetPath(params, "image"+strconv.Itoa(i))
+				image := applyDiskAliases(paramsGetPath(params, "image"+strconv.Itoa(i)))
 				if image != "" {
 					device, err := NewSmartPortHardDisk(image, paramsGetSaveDir(params))
 					if err != nil {
