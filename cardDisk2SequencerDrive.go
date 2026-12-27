@@ -30,11 +30,15 @@ type cardDisk2SequencerDrive struct {
 }
 
 func (d *cardDisk2SequencerDrive) insertDiskette(filename string) error {
-	data, writeable, err := LoadResource(filename)
+	r, err := loadResource(filename)
 	if err != nil {
 		return err
 	}
-	f, err := storage.NewFileWoz(data)
+	return d.insertData(filename, r)
+}
+
+func (d *cardDisk2SequencerDrive) insertData(filename string, r *resource) error {
+	f, err := storage.NewFileWoz(r.data)
 	if err != nil {
 		return err
 	}
@@ -44,7 +48,11 @@ func (d *cardDisk2SequencerDrive) insertDiskette(filename string) error {
 		return errors.New("only 5.25 disks are supported")
 	}
 
-	err = f.PrepareWrite(filename, writeable, overlayFilename(filename, d.saveDirectory))
+	overlay, err := overlayFilename(filename, d.saveDirectory)
+	if err != nil {
+		return err
+	}
+	err = f.PrepareWrite(r.name, r.writeable, overlay)
 	if err != nil {
 		return err
 	}
