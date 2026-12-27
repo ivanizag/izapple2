@@ -90,7 +90,7 @@ func newCardDisk2Builder() *cardBuilder {
 				c.drive[i].saveDirectory = saveDirectory
 			}
 
-			disk1 := paramsGetPath(params, "disk1")
+			disk1 := applyDiskAliases(paramsGetPath(params, "disk1"))
 			if disk1 != "" {
 				err := c.drive[0].insertDiskette(disk1)
 				if err != nil {
@@ -101,7 +101,7 @@ func newCardDisk2Builder() *cardBuilder {
 					c.sectors13 = true
 				}
 			}
-			disk2 := paramsGetPath(params, "disk2")
+			disk2 := applyDiskAliases(paramsGetPath(params, "disk2"))
 			if disk2 != "" {
 				err := c.drive[1].insertDiskette(disk2)
 				if err != nil {

@@ -14,7 +14,7 @@ Usage:  izapple2 [file]
   -model string
     	set base model, 'none' to give the board, rom and charrom as parameters (default "2enh")
   -mods string
-    	comma separated list of mods applied to the board, available mods are 'shift', 'four-colors
+    	comma separated list of mods applied to the board, the one available is 'four-colors'
   -nsc string
     	add a DS1216 No-Slot-Clock on the main ROM (use 'main') or a slot ROM (default "none")
   -profile
