@@ -12,9 +12,9 @@ func TestNibBackAndForth(t *testing.T) {
 	}
 
 	nib := nibEncodeTrack(data, 255, 0, &dos33SectorsLogicalOrder)
-	data2, err := nibDecodeTrack(nib, &dos33SectorsLogicalOrder)
-	if err != nil {
-		t.Error(err)
+	data2, lost := nibDecodeTrack(nib, &dos33SectorsLogicalOrder, nil)
+	if lost != 0 {
+		t.Errorf("%v sectors lost", lost)
 	}
 
 	for i := range bytesPerTrack {
@@ -36,9 +36,9 @@ func TestNibDecodeWithPrologAcrossTheEnd(t *testing.T) {
 	start := findProlog(diskPrologByte3Address, nib, 0) - 3
 	turned := append(append([]byte{}, nib[start+1:]...), nib[:start+1]...)
 
-	data2, err := nibDecodeTrack(turned, &dos33SectorsLogicalOrder)
-	if err != nil {
-		t.Fatal(err)
+	data2, lost := nibDecodeTrack(turned, &dos33SectorsLogicalOrder, nil)
+	if lost != 0 {
+		t.Fatalf("%v sectors lost", lost)
 	}
 	for i := range bytesPerTrack {
 		if data[i] != data2[i] {
