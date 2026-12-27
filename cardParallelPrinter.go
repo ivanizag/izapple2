@@ -1,7 +1,10 @@
 package izapple2
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 )
 
 /*
@@ -15,8 +18,11 @@ See:
 // CardParallelPrinter represents a Parallel Printer Interface card
 type CardParallelPrinter struct {
 	cardBase
-	file  *os.File
-	ascii bool
+	filename string
+	file     *os.File // Opened with the first byte printed
+	ascii    bool
+	printed  int   // Bytes sent to the printer
+	err      error // Why the output can't be stored
 }
 
 func newCardParallelPrinterBuilder() *cardBuilder {
@@ -30,19 +36,30 @@ func newCardParallelPrinterBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			var c CardParallelPrinter
 			c.ascii = paramsGetBool(params, "ascii")
-			filepath := paramsGetPath(params, "file")
-			f, err := os.OpenFile(filepath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-			if err != nil {
-				return nil, err
+			c.filename = normalizeFilename(paramsGetPath(params, "file"))
+			if absolute, err := filepath.Abs(c.filename); err == nil {
+				c.filename = absolute
 			}
-			c.file = f
-			err = c.loadRomFromResource("<internal>/Apple II Parallel Printer Interface Card ROM fixed.bin", cardRomSimple)
+			err := c.loadRomFromResource("<internal>/Apple II Parallel Printer Interface Card ROM fixed.bin", cardRomSimple)
 			if err != nil {
 				return nil, err
 			}
 			return &c, nil
 		},
 	}
+}
+
+// GetInfo returns the file with the output and how much has been printed
+func (c *CardParallelPrinter) GetInfo() map[string]string {
+	info := map[string]string{
+		"file":    c.filename,
+		"ascii":   strconv.FormatBool(c.ascii),
+		"printed": fmt.Sprintf("%v bytes", c.printed),
+	}
+	if c.err != nil {
+		info["error"] = c.err.Error()
+	}
+	return info
 }
 
 func (c *CardParallelPrinter) assign(a *Apple2, slot int) {
@@ -62,5 +79,27 @@ func (c *CardParallelPrinter) printByte(value uint8) {
 		// As text the MSB has to be removed, but if done, graphics modes won't work
 		value &= 0x7f // Remove the MSB bit
 	}
-	c.file.Write([]byte{value})
+
+	err := c.store(value)
+	if err != nil {
+		if c.err == nil {
+			fmt.Printf("The output of the printer can't be stored: %v\n", err)
+		}
+		c.err = err
+		return
+	}
+	c.err = nil
+	c.printed++
+}
+
+func (c *CardParallelPrinter) store(value uint8) error {
+	if c.file == nil {
+		file, err := os.OpenFile(c.filename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			return err
+		}
+		c.file = file
+	}
+	_, err := c.file.Write([]byte{value})
+	return err
 }

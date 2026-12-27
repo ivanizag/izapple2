@@ -23,28 +23,28 @@ func addBase64aSoftSwitches(io *ioC0Page) {
 	// ROM pagination softswitches. They use the annunciator 0 and 1
 	mmu := io.apple2.mmu
 	io.addSoftSwitchRW(0x58, func() uint8 {
-		if rom, ok := mmu.physicalROM.(*memoryRangeROM); ok {
+		if rom := mainROM(mmu); rom != nil {
 			p := rom.getPage()
 			rom.setPage(p & 2)
 		}
 		return 0
 	}, "ANN0OFF-ROM")
 	io.addSoftSwitchRW(0x59, func() uint8 {
-		if rom, ok := mmu.physicalROM.(*memoryRangeROM); ok {
+		if rom := mainROM(mmu); rom != nil {
 			p := rom.getPage()
 			rom.setPage(p | 1)
 		}
 		return 0
 	}, "ANN0ON-ROM")
 	io.addSoftSwitchRW(0x5A, func() uint8 {
-		if rom, ok := mmu.physicalROM.(*memoryRangeROM); ok {
+		if rom := mainROM(mmu); rom != nil {
 			p := rom.getPage()
 			rom.setPage(p & 1)
 		}
 		return 0
 	}, "ANN1OFF-ROM")
 	io.addSoftSwitchRW(0x5B, func() uint8 {
-		if rom, ok := mmu.physicalROM.(*memoryRangeROM); ok {
+		if rom := mainROM(mmu); rom != nil {
 			p := rom.getPage()
 			rom.setPage(p | 2)
 		}
@@ -62,4 +62,14 @@ func charGenColumnsMapBase64a(column int) int {
 		bit = 1
 	}
 	return bit
+}
+
+// mainROM returns the main ROM, that can be under a no slot clock
+func mainROM(mmu *memoryManager) *memoryRangeROM {
+	memory := mmu.physicalROM
+	if nsc, ok := memory.(*noSlotClockDS1216); ok {
+		memory = nsc.memory
+	}
+	rom, _ := memory.(*memoryRangeROM)
+	return rom
 }

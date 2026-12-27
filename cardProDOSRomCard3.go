@@ -120,14 +120,10 @@ func (c *CardProDOSRomCard3) translateAddress(address uint16) int {
 }
 
 func (c *CardProDOSRomCard3) peek(address uint16) uint8 {
-	if address&0xff == 0 {
-		fmt.Printf("CardProDOSRomCard3.peek: address=%04X\n", address)
-	}
 	return c.data[c.translateAddress(address)]
 }
 
 func (c *CardProDOSRomCard3) poke(address uint16, value uint8) {
-	fmt.Printf("CardProDOSRomCard3.poke: address=%04X, value=%02X\n", address, value)
 	if c.nvram && address != 0xcfff {
 		c.data[c.translateAddress(address)] = value
 	}
