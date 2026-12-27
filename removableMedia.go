@@ -107,11 +107,11 @@ type mediaUse struct {
 	path  string
 }
 
-// writableMedia returns the files the software can write to
+// writableMedia returns the files where what the software writes is saved
 func (a *Apple2) writableMedia() []mediaUse {
 	var uses []mediaUse
 	for _, d := range a.removableMediaDrives {
-		if name := d.drive.getMediaName(); name != "" && !d.drive.isWriteProtected() {
+		if name := d.drive.getMediaName(); name != "" && d.drive.storesChanges() {
 			uses = append(uses, mediaUse{d.label, name})
 		}
 	}
