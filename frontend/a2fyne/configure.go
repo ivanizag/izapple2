@@ -455,6 +455,11 @@ func (c *configurator) buildMachineTab() {
 		speedOptions = append(speedOptions, infoRow{speed.value, speed.name})
 	}
 
+	monitors := []infoRow{}
+	for _, m := range screenModeNames {
+		monitors = append(monitors, infoRow{m.setting, m.name})
+	}
+
 	c.machineTab.RemoveAll()
 	c.machineTab.Add(scrolled(widget.NewForm(
 		hinted(widget.NewFormItem("Start from", model), "Choosing another one replaces all the settings"),
@@ -480,10 +485,7 @@ func (c *configurator) buildMachineTab() {
 			{"3", "On the card in slot 3"}, {"4", "On the card in slot 4"}, {"5", "On the card in slot 5"},
 			{"6", "On the card in slot 6"}, {"7", "On the card in slot 7"},
 		})),
-		widget.NewFormItem("Monitor", c.selectField("screen", []infoRow{
-			{"colorscanlines", screenModeNames[0].name}, {"color", screenModeNames[1].name},
-			{"greenscanlines", screenModeNames[2].name}, {"green", screenModeNames[3].name},
-		})),
+		widget.NewFormItem("Monitor", c.selectField("screen", monitors)),
 		widget.NewFormItem("Options", container.NewVBox(
 			c.checkField("rgb", "RGB modes on the 80 columns card"),
 			c.checkField("romx", "RomX"),

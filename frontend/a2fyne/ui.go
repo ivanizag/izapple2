@@ -64,11 +64,10 @@ type ui struct {
 	pages      *imageWindow
 	characters *imageWindow
 
-	screenMode        int
-	screenModePending bool // Take it from the next machine
-	sidebarShown      bool
-	message           string
-	messageUntil      time.Time
+	screenMode   int
+	sidebarShown bool
+	message      string
+	messageUntil time.Time
 
 	// What the goroutine that renders needs to know
 	rendered     atomic.Pointer[machine]
@@ -88,7 +87,6 @@ func newUI(a fyne.App) *ui {
 	u.joysticks = newJoysticks(u.prefs.joystick())
 	u.mouse = shared.NewMouse()
 	u.console = newConsole()
-	u.screenModePending = true
 
 	u.tips = newTooltips()
 	u.menuBar = newMenuBar(u.win.Canvas, u.focusScreen)
@@ -400,6 +398,7 @@ func (u *ui) setSpeed(speed string) {
 			if speed != "full" {
 				m.speed = speed
 			}
+			u.saveLastMachine()
 		})
 	})
 }
@@ -435,6 +434,7 @@ func (u *ui) toggleForceCaps() {
 	value := !u.status.forceCaps
 	u.machine.settings["forcecaps"] = fmt.Sprint(value)
 	u.withMachine(func(a *izapple2.Apple2) { a.SetForceCaps(value) })
+	u.saveLastMachine()
 }
 
 func (u *ui) toggleMute() {
@@ -458,21 +458,28 @@ func (u *ui) setJoystick(source joystickSource) {
 // View
 
 var screenModeNames = []struct {
-	mode int
-	name string
+	mode    int
+	name    string
+	setting string // On the configuration of the machine
 }{
-	{screen.ScreenModeColorScanlines, "Color TV with scan lines"},
-	{screen.ScreenModeColor, "Color TV"},
-	{screen.ScreenModeGreenScanlines, "Green monitor with scan lines"},
-	{screen.ScreenModeGreen, "Green monitor"},
+	{screen.ScreenModeColorScanlines, "Color TV with scan lines", "colorscanlines"},
+	{screen.ScreenModeColor, "Color TV", "color"},
+	{screen.ScreenModeGreenScanlines, "Green monitor with scan lines", "greenscanlines"},
+	{screen.ScreenModeGreen, "Green monitor", "green"},
 }
 
+// setScreenMode changes the monitor. It goes with the machine, to have it when
+// it is turned off and on.
 func (u *ui) setScreenMode(mode int) {
 	u.screenMode = mode
 	u.renderedMode.Store(int32(mode))
 	for _, m := range screenModeNames {
 		if m.mode == mode {
 			u.showMessage(m.name)
+			if u.machine != nil {
+				u.machine.settings["screen"] = m.setting
+				u.saveLastMachine()
+			}
 		}
 	}
 	u.refreshMenus()

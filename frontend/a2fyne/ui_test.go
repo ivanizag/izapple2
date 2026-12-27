@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/ivanizag/izapple2"
+	"github.com/ivanizag/izapple2/screen"
 )
 
 // newTestUI returns the interface on the test driver, without a machine
@@ -445,5 +446,103 @@ func TestPrinterWindow(t *testing.T) {
 	first.Close()
 	if printerWindow != nil {
 		t.Error("the window can't be opened again")
+	}
+}
+
+func TestTheMonitorGoesWithTheMachine(t *testing.T) {
+	u := newTestUI(t)
+	attach := func(monitor string) {
+		settings, err := izapple2.GetModelConfiguration("2plus")
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings["screen"] = monitor
+		m, err := newMachine(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.machine != nil {
+			u.machine.stop()
+		}
+		u.attach(m)
+		t.Cleanup(m.stop)
+	}
+	attach("color")
+	attach("green")
+	if u.screenMode != screen.ScreenModeGreen {
+		t.Error("the monitor of the second machine is ignored")
+	}
+	u.setScreenMode(screen.ScreenModeGreenScanlines)
+	if monitor := u.prefs.lastMachine()["screen"]; monitor != "greenscanlines" {
+		t.Errorf("the monitor saved is %q", monitor)
+	}
+}
+
+func TestTheToolWindowsSurviveARestart(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	u.showDebugger()
+	u.showPages()
+	defer func() { u.debugger.win.Close(); u.pages.win.Close() }()
+
+	// The machine ends without answering
+	lost := u.machine
+	lost.stop()
+	u.debugger.update()
+	u.pages.refresh()
+
+	startTestMachine(t, u, "2plus", "]")
+	u.debugger.registers.SetText("")
+	u.pages.title.SetText("")
+	u.debugger.update()
+	u.pages.refresh()
+	onMachine(u.machine, func() {})
+	if u.debugger.registers.Text() == "" {
+		t.Error("the debugger is stuck")
+	}
+	if u.pages.title.Text == "" {
+		t.Error("the video pages are stuck")
+	}
+}
+
+func TestTheLettersTypedWhilePausedAreNotLost(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+
+	// The programs that do not read the keyboard lose keys, as on the Apple II.
+	// Wait for the ROM to be reading a line.
+	const keyIn, keyInEnd = 0xfd1b, 0xfd2e
+	reading := false
+	for i := 0; i < 400 && !reading; i++ {
+		time.Sleep(25 * time.Millisecond)
+		onMachine(u.machine, func() { reading = u.machine.a.GetPC() >= keyIn && u.machine.a.GetPC() <= keyInEnd })
+	}
+	if !reading {
+		t.Fatal("the ROM is not reading the keyboard")
+	}
+
+	u.machine.command(izapple2.CommandPause)
+	onMachine(u.machine, func() {})
+	test.Type(u.screen, "ABCDEFGH")
+	time.Sleep(200 * time.Millisecond) // The machine is paused for a while
+	u.machine.command(izapple2.CommandStart)
+	waitForText(t, u.machine, "ABCDEFGH")
+}
+
+func TestOnlyTheJoysticksAreJoysticks(t *testing.T) {
+	for _, device := range []struct {
+		name          string
+		axes, buttons int
+		joystick      bool
+	}{
+		{"joystick", 2, 2, true},
+		{"flight stick", 6, 32, true},
+		{"keyboard", 1, 98, false},
+		{"lights", 1, 0, false},
+		{"keyboard with a touchpad", 3, 98, false},
+	} {
+		if isJoystick(device.axes, device.buttons) != device.joystick {
+			t.Errorf("%v is taken wrongly", device.name)
+		}
 	}
 }

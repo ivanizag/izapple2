@@ -2,7 +2,6 @@ package main
 
 import (
 	"sync"
-	"time"
 	"unicode"
 
 	"fyne.io/fyne/v2"
@@ -26,23 +25,12 @@ type keyboard struct {
 	a *izapple2.Apple2
 
 	mutex  sync.Mutex
-	typed  []typedKey
+	typed  []uint8
 	pasted []uint8
+	pacer  izapple2.KeyPacer
 }
 
-type typedKey struct {
-	char uint8
-	at   time.Time
-}
-
-const (
-	maxTypedKeys = 32
-
-	// How long a key waits for the machine to read the previous one. On the
-	// Apple II the new key replaces it, and it has to be so for the software
-	// that does not tell that it has read it.
-	keyPatience = 100 * time.Millisecond
-)
+const maxTypedKeys = 32
 
 func newKeyboard(a *izapple2.Apple2) *keyboard {
 	return &keyboard{a: a}
@@ -54,17 +42,21 @@ func (k *keyboard) GetKey(strobed bool) (uint8, bool) {
 	k.mutex.Lock()
 	defer k.mutex.Unlock()
 
+	cycle := k.a.GetCycles()
+	ready := k.pacer.Ready(strobed, cycle)
 	if len(k.typed) > 0 {
-		key := k.typed[0]
-		if !strobed && time.Since(key.at) < keyPatience {
+		if !ready {
 			return 0, false
 		}
+		key := k.typed[0]
 		k.typed = k.typed[1:]
-		return key.char, true
+		k.pacer.Given(cycle)
+		return key, true
 	}
 	if strobed && len(k.pasted) > 0 {
 		key := k.pasted[0]
 		k.pasted = k.pasted[1:]
+		k.pacer.Given(cycle)
 		return key, true
 	}
 	return 0, false
@@ -76,7 +68,7 @@ func (k *keyboard) putChar(char uint8) {
 	defer k.mutex.Unlock()
 
 	if len(k.typed) < maxTypedKeys {
-		k.typed = append(k.typed, typedKey{char, time.Now()})
+		k.typed = append(k.typed, char)
 	}
 }
 

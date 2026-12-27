@@ -115,7 +115,7 @@ func (j *joysticks) readGamepads() {
 	present := make([]glfw.Joystick, 0, maxGamepads)
 	names := make([]string, 0, maxGamepads)
 	for id := glfw.Joystick1; id <= glfw.JoystickLast && len(present) < maxGamepads; id++ {
-		if id.Present() {
+		if id.Present() && (id.IsGamepad() || isJoystick(len(id.GetAxes()), len(id.GetButtons()))) {
 			present = append(present, id)
 			names = append(names, id.GetName())
 		}
@@ -133,6 +133,14 @@ func (j *joysticks) readGamepads() {
 			readGamepad(p, i, id)
 		}
 	})
+}
+
+// isJoystick returns whether a device of an unknown model can be a joystick.
+// Some keyboards, mice and light controllers are announced as one: they have a
+// single axis, no buttons, or as many as keys.
+func isJoystick(axes int, buttons int) bool {
+	const maxButtons = 40
+	return axes >= 2 && buttons >= 1 && buttons <= maxButtons
 }
 
 func readGamepad(p *shared.Paddles, i int, id glfw.Joystick) {

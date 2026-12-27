@@ -245,10 +245,7 @@ func (u *ui) attach(m *machine) {
 	u.joysticks.setMachineUsesMouse(m.a.UsesMouse())
 	u.audio.attach(m.a)
 	u.tracers = tracersFromSettings(m.settings)
-	if u.screenModePending {
-		u.screenModePending = false
-		u.setScreenMode(m.a.GetScreenMode())
-	}
+	u.setScreenMode(m.a.GetScreenMode())
 
 	m.run(func(reason string) {
 		fyne.Do(func() { u.machineCrashed(m, reason) })

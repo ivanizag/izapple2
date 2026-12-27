@@ -31,7 +31,7 @@ type debuggerWindow struct {
 
 	address uint16 // First address of the memory shown
 	entry   *widget.Entry
-	pending bool // The machine has been asked and has not answered
+	pending *machine // The machine asked that has not answered. One that ends never does.
 }
 
 const (
@@ -188,15 +188,17 @@ func (d *debuggerWindow) setAddress(address uint16) {
 // update asks the machine for its state and shows it
 func (d *debuggerWindow) update() {
 	m := d.u.machine
-	if m == nil || d.pending {
+	if m == nil || d.pending == m {
 		return
 	}
-	d.pending = true
+	d.pending = m
 	address := d.address
 	m.do(func() {
 		view := takeView(m.a, address)
 		fyne.Do(func() {
-			d.pending = false
+			if d.pending == m {
+				d.pending = nil
+			}
 			if d.u.debugger == d && d.u.machine == m {
 				d.show(view, address)
 			}

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -20,7 +21,7 @@ type imageWindow struct {
 	picture *canvas.Image
 	title   *widget.Label
 	refresh func()
-	pending bool
+	pending *machine // The machine asked that has not answered. One that ends never does.
 }
 
 const imageWindowPeriod = 200 * time.Millisecond
@@ -38,14 +39,19 @@ func (u *ui) newImageWindow(name string, tools fyne.CanvasObject, closed func(),
 
 	w.refresh = func() {
 		m := u.machine
-		if m == nil || w.pending {
+		if m == nil || w.pending == m {
 			return
 		}
-		w.pending = true
+		w.pending = m
 		m.do(func() {
 			img, title := take(m.a)
 			fyne.Do(func() {
-				w.pending = false
+				if w.pending == m {
+					w.pending = nil
+				}
+				if u.machine != m {
+					return
+				}
 				setText(w.title, title)
 				w.picture.Image = img
 				w.picture.Refresh()
@@ -85,10 +91,8 @@ func (u *ui) showCharacters() {
 		return
 	}
 
-	alternate := false // Only changed on the goroutine of the emulation
-	check := widget.NewCheck("Alternate text", func(value bool) {
-		u.withMachine(func(*izapple2.Apple2) { alternate = value })
-	})
+	var alternate atomic.Bool
+	check := widget.NewCheck("Alternate text", alternate.Store)
 	next := widget.NewButton("Next page", func() {
 		u.withMachine(func(a *izapple2.Apple2) {
 			page, _ := a.GetCgPageInfo()
@@ -99,7 +103,7 @@ func (u *ui) showCharacters() {
 		func() { u.characters = nil },
 		func(a *izapple2.Apple2) (*image.RGBA, string) {
 			page, pages := a.GetCgPageInfo()
-			return screen.SnapshotCharacterGenerator(a.GetVideoSource(), alternate),
+			return screen.SnapshotCharacterGenerator(a.GetVideoSource(), alternate.Load()),
 				fmt.Sprintf("%s, page %v of %v", a.Name, page+1, pages)
 		})
 }
