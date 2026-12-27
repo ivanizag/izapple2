@@ -223,9 +223,7 @@ func (a *Apple2) InsertDiskette(unit int, diskette storage.Diskette, name string
 	// Type assert to access the diskette field
 	switch d := a.removableMediaDrives[unit].drive.(type) {
 	case *cardDisk2Drive:
-		storage.SetRandomSource(diskette, a.random)
-		d.name.set(name)
-		d.diskette = diskette
+		d.setDiskette(diskette, name)
 		return nil
 	default:
 		// For other drive types (like sequencer), fall back to path-based loading

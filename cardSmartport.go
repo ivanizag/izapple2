@@ -376,3 +376,7 @@ func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8) []uint8 {
 
 	return data
 }
+
+func (c *CardSmartPort) smartPortDevices() []smartPortDevice {
+	return c.devices
+}

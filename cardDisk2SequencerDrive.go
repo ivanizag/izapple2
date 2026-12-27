@@ -57,7 +57,7 @@ func (d *cardDisk2SequencerDrive) insertData(filename string, r *resource) error
 		return err
 	}
 
-	d.save() // What was written to the diskette ejected
+	d.flush() // What was written to the diskette ejected
 	d.name.set(filename)
 	d.data = f
 
@@ -144,8 +144,8 @@ func (d *cardDisk2SequencerDrive) endBitTiming(writing bool) {
 		d.currentQuarterTrack)
 }
 
-// save saves the track written, if any
-func (d *cardDisk2SequencerDrive) save() {
+// flush saves the track written, if any
+func (d *cardDisk2SequencerDrive) flush() {
 	if d.data != nil {
 		d.data.SaveDirtyTrack()
 	}

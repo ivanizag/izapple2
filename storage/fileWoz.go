@@ -210,10 +210,11 @@ func (f *FileWoz) PrepareWrite(filename string, writeable bool, overlayFilename 
 	return nil
 }
 
-// IsWriteProtected returns whether the diskette has its write protect tab on.
-// The bits written to it are discarded.
+// IsWriteProtected is what the drive tells the software: whether the diskette
+// has its write protect tab on, or there is nowhere to keep the changes. The bits
+// written with the tab on are discarded.
 func (f *FileWoz) IsWriteProtected() bool {
-	return f.writeProtected
+	return f.writeProtected || !f.supportsWrite
 }
 
 // SaveDirtyTrack saves the track written, to the overlay or to the file. It is

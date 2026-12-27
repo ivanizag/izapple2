@@ -138,3 +138,7 @@ func (c *CardLiron) tick() uint64 {
 func (c *CardLiron) reset() {
 	c.iwm.Reset()
 }
+
+func (c *CardLiron) smartPortDevices() []smartPortDevice {
+	return c.bus.devices
+}
