@@ -49,20 +49,27 @@ func (d *disketteNibWritable) Write(quarterTrack int, value uint8, _ uint64) {
 	}
 
 	d.shifting = false
-	if !d.IsWriteProtected() {
-		d.nib.track[track][d.position] = value
-		d.hasDirtyTrack = true
-		d.dirtyTrack = track
-	}
+	d.nib.track[track][d.position] = value
 	if d.powered { // the position can't change if the drive is off
 		d.position = (d.position + 1) % nibBytesPerTrack
 	}
+	d.hasDirtyTrack = true
+	d.dirtyTrack = track
 }
 
-// IsWriteProtected is true when the changes can't go back to the image and
-// there is no overlay for them
+/*
+IsWriteProtected returns false. The writes always land in memory and the
+software reads them back, they are saved when the image or an overlay can be
+written. Refusing them would break the software that saves to a diskette that
+could not be saved, an embedded, compressed or downloaded one.
+*/
 func (d *disketteNibWritable) IsWriteProtected() bool {
-	return !d.nib.supportsWrite
+	return false
+}
+
+// StoresChanges returns whether the changes go to the image or to an overlay
+func (d *disketteNibWritable) StoresChanges() bool {
+	return d.nib.supportsWrite
 }
 
 // Commit stores the track being written

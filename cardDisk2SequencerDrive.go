@@ -124,6 +124,10 @@ func (d *cardDisk2SequencerDrive) isWriteProtected() bool {
 	return d.data != nil && d.data.IsWriteProtected()
 }
 
+func (d *cardDisk2SequencerDrive) storesChanges() bool {
+	return d.data != nil && d.data.StoresChanges()
+}
+
 // writeFluxTransition is a change of the write signal, the write head reverses
 // the magnetic flux on the bit timing under it
 func (d *cardDisk2SequencerDrive) writeFluxTransition() {
