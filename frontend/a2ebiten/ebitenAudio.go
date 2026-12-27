@@ -1,25 +1,31 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
 	"math"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2/audio"
+	"github.com/ebitengine/oto/v3"
 
 	"github.com/ivanizag/izapple2"
 	a2audio "github.com/ivanizag/izapple2/audio"
 	"github.com/ivanizag/izapple2/frontend/shared"
 )
 
-// ebitenAudio sends the mixed audio of the machine to the ebiten audio
-// player. The audio sources of the machine attach to the mixer.
+// ebitenAudio plays the mixed audio of the machine. The audio sources of the
+// machine attach to the mixer. It uses the library under the audio of Ebitengine,
+// that ends the game when there is no audio device.
 type ebitenAudio struct {
-	mixer *a2audio.Mixer
-
-	audioContext *audio.Context
-	audioPlayer  *audio.Player
-	samples      []float32
+	mixer   *a2audio.Mixer
+	player  *oto.Player
+	samples []float32
 }
+
+const (
+	audioBytesPerSample = 4
+	audioBuffer         = 100 * time.Millisecond
+)
 
 func newEbitenAudio(a *izapple2.Apple2) *ebitenAudio {
 	return &ebitenAudio{
@@ -27,47 +33,41 @@ func newEbitenAudio(a *izapple2.Apple2) *ebitenAudio {
 	}
 }
 
+// start opens the audio device. Without one the emulator goes on with no sound.
+func (s *ebitenAudio) start() {
+	context, ready, err := oto.NewContext(&oto.NewContextOptions{
+		SampleRate:   a2audio.SampleRate,
+		ChannelCount: 1,
+		Format:       oto.FormatFloat32LE,
+	})
+	if err != nil {
+		fmt.Printf("There is no sound: %v\n", err)
+		return
+	}
+
+	s.player = context.NewPlayer(s)
+	s.player.SetBufferSize(int(audioBuffer.Seconds()*a2audio.SampleRate) * audioBytesPerSample)
+	go func() {
+		<-ready
+		if err := context.Err(); err != nil {
+			fmt.Printf("There is no sound: %v\n", err)
+			return
+		}
+		s.player.Play()
+	}()
+}
+
 // Read is io.Reader's Read, it fills the buffer with audio samples
 func (s *ebitenAudio) Read(buf []byte) (n int, err error) {
-	const bytesPerSample = 8 // Two float32, one for each channel
-	samples := len(buf) / bytesPerSample
-
-	if cap(s.samples) < samples {
-		s.samples = make([]float32, samples)
+	count := len(buf) / audioBytesPerSample
+	if cap(s.samples) < count {
+		s.samples = make([]float32, count)
 	}
-	s.samples = s.samples[:samples]
-	s.mixer.ReadSamples(s.samples)
+	samples := s.samples[:count]
+	s.mixer.ReadSamples(samples)
 
-	for i, v := range s.samples {
-		putFloat32InBuffer(buf, i, v)
+	for i, sample := range samples {
+		binary.LittleEndian.PutUint32(buf[i*audioBytesPerSample:], math.Float32bits(sample))
 	}
-	return samples * bytesPerSample, nil
-}
-
-func putFloat32InBuffer(buf []byte, i int, f float32) {
-	v := math.Float32bits(f)
-	buf[i*8] = byte(v)
-	buf[i*8+1] = byte(v >> 8)
-	buf[i*8+2] = byte(v >> 16)
-	buf[i*8+3] = byte(v >> 24)
-	buf[i*8+4] = byte(v)
-	buf[i*8+5] = byte(v >> 8)
-	buf[i*8+6] = byte(v >> 16)
-	buf[i*8+7] = byte(v >> 24)
-}
-
-func (s *ebitenAudio) update() error {
-	if s.audioContext == nil {
-		s.audioContext = audio.NewContext(a2audio.SampleRate)
-	}
-	if s.audioPlayer == nil {
-		var err error
-		s.audioPlayer, err = s.audioContext.NewPlayerF32(s)
-		if err != nil {
-			return err
-		}
-		s.audioPlayer.SetBufferSize(time.Duration(100) * time.Millisecond)
-		s.audioPlayer.Play()
-	}
-	return nil
+	return count * audioBytesPerSample, nil
 }

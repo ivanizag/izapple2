@@ -79,7 +79,7 @@ Additionally there is a derived project, [izapplebasic](https://github.com/ivani
 Every frontend is a Go main package in its own directory. With a working Go installation, the build is always:
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2sdl
 go build .
 ```

@@ -116,7 +116,7 @@ Common cards include:
 - `language` - Language card (16KB RAM expansion)
 - `empty` - No card installed
 
-For a complete list of available cards and their parameters, see the individual card documentation files in the `doc/` directory or run:
+For a complete list of available cards and their parameters, run:
 
 ```bash
 izapple2 -h
