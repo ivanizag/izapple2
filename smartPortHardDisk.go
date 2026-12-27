@@ -43,11 +43,7 @@ func (d *SmartPortHardDisk) exec(call *smartPortCall) (uint8, []uint8) {
 
 	switch call.command {
 	case smartPortCommandStatus:
-		if call.statusCode() == smartPortStatusCodeDevice {
-			result, data = d.deviceStatus()
-		} else {
-			result, data = d.status()
-		}
+		result, data = d.status(call.statusCode())
 
 	case smartPortCommandReadBlock:
 		block := call.param24(4)
@@ -103,11 +99,16 @@ func (d *SmartPortHardDisk) writeBlock(block uint32, data []uint8) uint8 {
 }
 
 /*
-deviceStatus is the status list of the STATUS with code 0: the status byte
-and the size in blocks. The SmartPort card answers it with the status of
-the host for all the units, it comes from the SmartPort bus.
+status gives the status list of a STATUS call. The code 0 is the status byte and
+the size in blocks, and the code 3 has also what the device is.
+
+See the Apple IIc Technical Reference, chapter 8, STATUS
 */
-func (d *SmartPortHardDisk) deviceStatus() (uint8, []uint8) {
+func (d *SmartPortHardDisk) status(code uint8) (uint8, []uint8) {
+	if d.trace {
+		fmt.Printf("[SmartPortHardDisk] Status %v.\n", code)
+	}
+
 	status := smartPortStatusCodeTypeBlock | smartPortStatusCodeTypeRead |
 		smartPortStatusCodeTypeOnline | smartPortStatusCodeTypeFormat
 	if d.disk.IsReadOnly() {
@@ -116,23 +117,24 @@ func (d *SmartPortHardDisk) deviceStatus() (uint8, []uint8) {
 		status |= smartPortStatusCodeTypeWrite
 	}
 	blocks := d.disk.GetSizeInBlocks()
-	return smartPortNoError, []uint8{status, uint8(blocks), uint8(blocks >> 8), uint8(blocks >> 16)}
-}
+	data := []uint8{status, uint8(blocks), uint8(blocks >> 8), uint8(blocks >> 16)}
 
-func (d *SmartPortHardDisk) status() (uint8, []uint8) {
-	if d.trace {
-		fmt.Printf("[SmartPortHardDisk] Status.\n")
-	}
+	switch code {
+	case smartPortStatusCodeDevice:
+		return smartPortNoError, data
 
-	// See http://www.1000bit.it/support/manuali/apple/technotes/smpt/tn.smpt.2.html
-	return smartPortNoError, []uint8{
-		0x01, // One device
-		0xff, // No interrupt
-		0x00,
-		0x00, // Unknown manufacturer
-		0x01,
-		0x00, // Version 1.0 final
-		0x00,
-		0x00, // Reserved
+	case smartPortStatusCodeDeviceInfo:
+		const name = "IZAPPLE2 DISK"
+		data = append(data, uint8(len(name)))
+		data = append(data, fmt.Sprintf("%-16s", name)...)
+		data = append(data,
+			0x02,       // Type hard disk
+			0x20,       // Subtype not removable
+			0x00, 0x01, // Firmware version
+		)
+		return smartPortNoError, data
+
+	default:
+		return smartPortErrorBadControl, nil
 	}
 }

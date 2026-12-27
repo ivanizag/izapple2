@@ -536,6 +536,10 @@ izapple2 -s4 disk1.dsk,disk2.dsk
 # Configure slot 7 with a hard disk (full syntax)
 izapple2 -s7 smartport,image1="harddisk.po"
 
+# More than two hard disks. ProDOS sees only the first two of a card in slot 7,
+# the one that boots, and all of them in the other slots
+izapple2 boot.dsk -s5 smartport,image1=a.hdv,image2=b.hdv,image3=c.hdv
+
 # Configure multiple slots
 izapple2 -s4 disk1.dsk -s5 disk2.dsk -s7 smartport,image1="hd.po"
 
