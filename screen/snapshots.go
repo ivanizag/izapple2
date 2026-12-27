@@ -197,6 +197,10 @@ func mixSnapshots(top, bottom *image.RGBA) *image.RGBA {
 func SaveSnapshot(vs VideoSource, screenMode int, filename string) error {
 	img := Snapshot(vs, screenMode)
 	img = squarishPixelsFilter(img)
+	if screenMode&screenModeScanlinesBit == 0 {
+		// The filter for the scan lines has not made the lines four times higher
+		img = repeatedLinesFilter(img, 4)
+	}
 
 	f, err := os.Create(filename)
 	if err != nil {
@@ -219,6 +223,15 @@ func squarishPixelsFilter(in *image.RGBA) *image.RGBA {
 				out.Set(factor*x+i, y, c)
 			}
 		}
+	}
+	return out
+}
+
+func repeatedLinesFilter(in *image.RGBA, factor int) *image.RGBA {
+	b := in.Bounds()
+	out := image.NewRGBA(image.Rect(0, 0, b.Dx(), factor*b.Dy()))
+	for y := range out.Rect.Dy() {
+		copy(out.Pix[y*out.Stride:(y+1)*out.Stride], in.Pix[(y/factor)*in.Stride:])
 	}
 	return out
 }
