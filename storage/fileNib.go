@@ -36,6 +36,8 @@ type fileNib struct {
 
 	// When set, the changes go to the overlay and the image is left alone
 	overlay *overlay
+
+	notStoredWarned bool
 }
 
 func isFileNib(data []uint8) bool {
@@ -81,8 +83,17 @@ func newFileDsk(data []uint8, filename string) *fileNib {
 	return &f
 }
 
+// warnNotStored tells the user, only once, that the changes will be lost
+func (f *fileNib) warnNotStored() {
+	if !f.notStoredWarned {
+		warnNotStored(f.filename)
+		f.notStoredWarned = true
+	}
+}
+
 func (f *fileNib) saveTrack(track int) {
 	if !f.supportsWrite {
+		f.warnNotStored()
 		return
 	}
 
