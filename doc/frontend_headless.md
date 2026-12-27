@@ -32,12 +32,14 @@ The machine is built with the [command line options](command_line.md) like
 everywhere else, and starts paused. Nothing happens until you say `start` or
 `run`.
 
+If the machine can't be built the error is printed and the exit code is 1.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `help` | Prints the list of commands |
-| `quit` | Quits |
+| `quit` | Quits, once the disks are saved. The end of the input does the same |
 | `start` | Runs the machine at its normal speed, and returns to the prompt while it runs |
 | `pause` | Stops it |
 | `run <cycles>` | Runs `<cycles>` thousand cycles at full speed and waits until they are done. Only while paused |

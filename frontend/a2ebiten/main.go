@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"image/color"
+	"os"
+	"time"
 
 	"github.com/ivanizag/izapple2"
 	"github.com/ivanizag/izapple2/frontend/shared"
@@ -119,6 +121,7 @@ func main() {
 	a, err := izapple2.CreateConfiguredApple()
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
 	}
 	if a != nil {
 		if a.IsProfiling() {
@@ -155,9 +158,20 @@ func ebitenRun(a *izapple2.Apple2) {
 		panic(err)
 	}
 
-	go a.Run()
+	ended := make(chan struct{})
+	go func() {
+		a.Run()
+		close(ended)
+	}()
 	if err := ebiten.RunGame(game); err != nil {
 		fmt.Printf("Error: %v\n", err)
+	}
+
+	a.SendCommand(izapple2.CommandKill)
+	// Give the machine the time to save the disks
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
 	}
 }
 

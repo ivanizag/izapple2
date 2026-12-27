@@ -14,6 +14,7 @@ func main() {
 	a, err := apple2.CreateConfiguredApple()
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
 	}
 
 	fe := &ansiConsoleFrontend{}

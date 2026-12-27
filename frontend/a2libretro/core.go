@@ -85,10 +85,18 @@ func (c *core) build() bool {
 	return true
 }
 
+// flushDisks stores what the software has written, before the machine goes
+func (c *core) flushDisks() {
+	if c.a != nil {
+		c.a.FlushDisks()
+	}
+}
+
 func (c *core) close() {
 	// Before anything goes, the frontend still holds the keyboard callback
 	setKeyboardReady(false)
 
+	c.flushDisks()
 	c.a = nil
 	c.video = nil
 	c.audio = nil

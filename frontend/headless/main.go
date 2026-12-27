@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"fmt"
 	"image/gif"
+	"io"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ivanizag/izapple2"
@@ -17,18 +19,25 @@ func main() {
 	a, err := izapple2.CreateConfiguredApple()
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
 	}
 	fe := &headLessFrontend{}
-	fe.keyChannel = make(chan uint8, 200)
 	a.SetKeyboardProvider(fe)
-	go a.Start(true /*paused*/)
+	ended := make(chan struct{})
+	go func() {
+		a.Start(true /*paused*/)
+		close(ended)
+	}()
 
 	inReader := bufio.NewReader(os.Stdin)
 	done := false
 	for !done {
 		fmt.Print("* ")
 		text, err := inReader.ReadString('\n')
-		if err != nil {
+		if err == io.EOF && strings.TrimSpace(text) == "" {
+			// The end of the script quits
+			text = "quit"
+		} else if err != nil && err != io.EOF {
 			panic(err)
 		}
 		text = strings.TrimSpace(text)
@@ -39,6 +48,7 @@ func main() {
 		// General commands
 		case "quit":
 			a.SendCommand(izapple2.CommandKill)
+			<-ended // The disks are saved
 			done = true
 		case "help":
 			fmt.Print(help)
@@ -53,7 +63,7 @@ func main() {
 		case "run":
 			if len(parts) != 2 {
 				fmt.Printf("Usage: run <cycles>\n")
-			} else if cycles, err := strconv.Atoi(parts[1]); err != nil {
+			} else if cycles, err := strconv.Atoi(parts[1]); err != nil || cycles <= 0 {
 				fmt.Printf("Usage: run <cycles>\n")
 			} else if !a.IsPaused() {
 				fmt.Printf("Emulation is already running\n")
@@ -216,36 +226,34 @@ func SaveGif(a *izapple2.Apple2, filename string) error {
 Uses the console to send commands and queries to an emulated machine.
 */
 type headLessFrontend struct {
-	keyChannel chan uint8
+	mutex sync.Mutex
+	keys  []uint8 // Without a limit, they wait there while the machine is paused
 }
 
 func (fe *headLessFrontend) GetKey(strobed bool) (key uint8, ok bool) {
 	if !strobed {
 		// We must use the strobe to control the flow from stdin
-		ok = false
-		return
+		return 0, false
 	}
 
-	select {
-	case key = <-fe.keyChannel:
-		ok = true
-	default:
-		ok = false
+	fe.mutex.Lock()
+	defer fe.mutex.Unlock()
+	if len(fe.keys) == 0 {
+		return 0, false
 	}
-	return
+	key = fe.keys[0]
+	fe.keys = fe.keys[1:]
+	return key, true
 }
 
 func (fe *headLessFrontend) putKey(key uint8) {
-	fe.keyChannel <- key
+	fe.mutex.Lock()
+	defer fe.mutex.Unlock()
+	fe.keys = append(fe.keys, key)
 }
 
 func (fe *headLessFrontend) clearKeyQueue() {
-	empty := false
-	for !empty {
-		select {
-		case <-fe.keyChannel:
-		default:
-			empty = true
-		}
-	}
+	fe.mutex.Lock()
+	defer fe.mutex.Unlock()
+	fe.keys = nil
 }

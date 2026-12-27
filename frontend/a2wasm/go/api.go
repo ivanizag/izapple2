@@ -163,10 +163,7 @@ func loadDiskFromURLJS(this js.Value, args []js.Value) interface{} {
 		return fmt.Sprintf("Error loading disk from URL: %v", err)
 	}
 
-	filename := url[len(url)-20:]
-	if len(url) < 20 {
-		filename = url
-	}
+	filename := url[max(0, len(url)-20):]
 
 	err = globalApple.InsertDiskette(drive-1, diskette, filename)
 	if err != nil {
