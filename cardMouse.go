@@ -75,16 +75,16 @@ func (c *CardMouse) get(field uint16) uint8 {
 
 func (c *CardMouse) setMode(mode uint8) {
 	c.mode = mode
-	enabled := mode&mouseModeEnabled == 1
-	moveInts := mode&mouseModeIntMoveEnabled == 1
-	buttonInts := mode&mouseModeIntButtonEnabled == 1
-	vBlankInts := mode&mouseModeIntVBlankEnabled == 1
+	enabled := mode&mouseModeEnabled != 0
+	moveInts := mode&mouseModeIntMoveEnabled != 0
+	buttonInts := mode&mouseModeIntButtonEnabled != 0
+	vBlankInts := mode&mouseModeIntVBlankEnabled != 0
 
 	c.tracef("Mode set to 0x%02x. Enabled %v. Interrups: move=%v, button=%v, vblank=%v.\n",
 		mode, enabled, moveInts, buttonInts, vBlankInts)
 
 	if moveInts || buttonInts || vBlankInts {
-		panic("Mouse interrupts not implemented")
+		c.tracef("The mouse interrupts are not implemented.\n")
 	}
 }
 
@@ -96,10 +96,20 @@ func (c *CardMouse) checkFromFirmware() {
 }
 
 func (c *CardMouse) readMouse() (uint16, uint16, bool) {
+	if c.a.io.mouse == nil {
+		// The frontend does not have a mouse, it stays still
+		return c.minX, c.minY, false
+	}
 	x, y, pressed := c.a.io.mouse.ReadMouse()
-	xTrans := uint16(uint64(c.maxX-c.minX) * uint64(x) / 65536)
-	yTrans := uint16(uint64(c.maxY-c.minY) * uint64(y) / 65536)
-	return xTrans, yTrans, pressed
+	return clampMouse(x, c.minX, c.maxX), clampMouse(y, c.minY, c.maxY), pressed
+}
+
+// clampMouse moves a position from the full range to the bounds set
+func clampMouse(value uint16, minimum uint16, maximum uint16) uint16 {
+	if maximum <= minimum {
+		return minimum
+	}
+	return minimum + uint16(uint64(maximum-minimum)*uint64(value)/65536)
 }
 
 func (c *CardMouse) assign(a *Apple2, slot int) {
@@ -158,13 +168,12 @@ func (c *CardMouse) assign(a *Apple2, slot int) {
 
 	c.addCardSoftSwitchW(3, func(value uint8) {
 		c.checkFromFirmware()
-		c.tracef("ServeMouse() NOT IMPLEMENTED\n")
-		panic("Mouse interrupts not implemented")
+		c.tracef("ServeMouse()\n")
 	}, "SERVEMOUSE")
 
 	c.addCardSoftSwitchW(4, func(value uint8) {
 		c.checkFromFirmware()
-		if c.mode&mouseModeEnabled == 1 {
+		if c.mode&mouseModeEnabled != 0 {
 			x, y, pressed := c.readMouse()
 
 			status := uint8(0)
@@ -266,6 +275,8 @@ func (c *CardMouse) assign(a *Apple2, slot int) {
 		data[base+3] = 0x18 // CLC ;no error
 		data[base+4] = 0x60 // RTS
 	}
+	// ServeMouse returns with the carry set: the mouse never interrupts
+	data[0x60+0x05*1+3] = 0x38 // SEC
 
 	c.cardBase.assign(a, slot)
 }
