@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -112,7 +113,11 @@ func (u *ui) showFileDialog(d *dialog.FileDialog, win fyne.Window) {
 			d.SetLocation(location)
 		}
 	}
-	d.SetOnClosed(u.focusScreen)
+	if win == u.win {
+		u.trackDialog(d)
+	} else {
+		d.SetOnClosed(u.focusScreen)
+	}
 	d.Show()
 	size := win.Canvas().Size()
 	d.Resize(fyne.NewSize(min(size.Width*0.9, 900), min(size.Height*0.9, 640)))
@@ -169,6 +174,7 @@ func (u *ui) insertFailed(path string, err error) {
 		u.showError(mediaTitle(path)+" can't be inserted", err)
 		return
 	}
+	u.messageUntil = time.Time{} // It is not loading anymore
 	u.showConfirm("Not a diskette",
 		fmt.Sprintf("%s can't go in a diskette drive: %v.\n\nIf it is a hard disk or a 3.5\" disk the machine can be "+
 			"restarted with it on a SmartPort card.", mediaTitle(path), err),
@@ -413,11 +419,15 @@ func (u *ui) dropped(position fyne.Position, files []fyne.URI) {
 		paths[i] = file.Path()
 	}
 	path := paths[0]
+	if isFolder(path) {
+		u.showMessage("Folders can't be used as a disk")
+		return
+	}
 
 	switch drive := u.sidebar.driveAt(position); {
 	case strings.EqualFold(filepath.Ext(path), configFilter):
 		u.openConfiguration(path)
-	case drive >= 0 && !isTape(path):
+	case drive >= 0 && !isTape(path) && len(paths) == 1:
 		u.insert(drive, path)
 	case len(paths) > 1:
 		u.showConfirm("Restart with these files?", strings.Join(titles(paths), "\n"),

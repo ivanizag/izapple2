@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ type debuggerWindow struct {
 
 	address uint16 // First address of the memory shown
 	entry   *widget.Entry
+	cycle   *widget.Entry
 	pending *machine // The machine asked that has not answered. One that ends never does.
 }
 
@@ -75,6 +77,7 @@ func (u *ui) showDebugger() {
 	})
 	d.stepOver = widget.NewButtonWithIcon("Step over", theme.MediaFastForwardIcon(), func() { d.execute(stepOver) })
 	cycle := widget.NewEntry()
+	d.cycle = cycle
 	cycle.SetPlaceHolder("Cycle to stop at")
 	cycle.OnSubmitted = d.runToCycle
 	bar := container.NewBorder(nil, nil,
@@ -171,11 +174,14 @@ func stepOver(a *izapple2.Apple2) {
 func (d *debuggerWindow) runToCycle(text string) {
 	cycle, err := strconv.ParseUint(strings.TrimSpace(text), 10, 64)
 	m := d.u.machine
-	if err != nil || m == nil || d.u.status == nil {
+	if m == nil || d.u.status == nil {
 		return
 	}
-	if cycle <= d.u.status.cpu.Cycles {
-		d.u.showMessage("The cycle has already passed")
+	if err == nil && cycle <= d.u.status.cpu.Cycles {
+		err = errors.New("the cycle has already passed")
+	}
+	d.cycle.SetValidationError(err)
+	if err != nil {
 		return
 	}
 	m.do(func() { m.a.SetCycleBreakpoint(cycle) })
@@ -183,8 +189,11 @@ func (d *debuggerWindow) runToCycle(text string) {
 }
 
 func (d *debuggerWindow) goTo(text string) {
-	text = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(text), "$"), "0x")
-	if address, err := strconv.ParseUint(text, 16, 16); err == nil {
+	text = strings.ToLower(strings.TrimSpace(text))
+	text = strings.TrimPrefix(strings.TrimPrefix(text, "$"), "0x")
+	address, err := strconv.ParseUint(text, 16, 16)
+	d.entry.SetValidationError(err)
+	if err == nil {
 		d.setAddress(uint16(address))
 	}
 }
@@ -198,14 +207,18 @@ func (d *debuggerWindow) setAddress(address uint16) {
 // update asks the machine for its state and shows it
 func (d *debuggerWindow) update() {
 	m := d.u.machine
-	if m == nil || d.pending == m {
+	if m == nil {
+		d.showOff()
+		return
+	}
+	if d.pending == m {
 		return
 	}
 	d.pending = m
 	address := d.address
 	m.do(func() {
 		view := takeView(m.a, address)
-		fyne.Do(func() {
+		doOnMain(func() {
 			if d.pending == m {
 				d.pending = nil
 			}
@@ -214,6 +227,17 @@ func (d *debuggerWindow) update() {
 			}
 		})
 	})
+}
+
+// showOff clears the window, there is no machine
+func (d *debuggerWindow) showOff() {
+	for _, button := range []*widget.Button{d.run, d.step, d.stepOver} {
+		button.Disable()
+	}
+	for _, grid := range []*widget.TextGrid{d.registers, d.stack, d.memory} {
+		setGrid(grid, "")
+	}
+	setGrid(d.code, "The machine is off")
 }
 
 func takeView(a *izapple2.Apple2, address uint16) *machineView {
@@ -229,6 +253,7 @@ func takeView(a *izapple2.Apple2, address uint16) *machineView {
 }
 
 func (d *debuggerWindow) show(v *machineView, address uint16) {
+	d.run.Enable()
 	if v.paused {
 		setButton(d.run, "Run", theme.MediaPlayIcon())
 		d.step.Enable()

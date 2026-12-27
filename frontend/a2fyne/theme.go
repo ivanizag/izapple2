@@ -69,7 +69,7 @@ var lightColors = map[fyne.ThemeColorName]color.Color{
 	theme.ColorNameForeground:          rgb(0x25272b),
 	theme.ColorNameHeaderBackground:    rgb(0xe9e7e1),
 	theme.ColorNameHover:               rgba(0x000000, 0x12),
-	theme.ColorNameInputBackground:     rgb(0xffffff),
+	theme.ColorNameInputBackground:     rgb(0xe3e0d7),
 	theme.ColorNameInputBorder:         rgb(0xcfccc3),
 	theme.ColorNameMenuBackground:      rgb(0xfdfdfb),
 	theme.ColorNameOverlayBackground:   rgb(0xfaf9f6),

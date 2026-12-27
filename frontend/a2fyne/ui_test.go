@@ -728,3 +728,61 @@ func TestCommandKeyOfMacOS(t *testing.T) {
 	u.screen.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyV, Modifier: fyne.KeyModifierSuper})
 	waitForText(t, u.machine, "42")
 }
+
+func TestEscapeClosesTheDialogs(t *testing.T) {
+	u := newTestUI(t)
+	u.showHelp()
+	if u.win.Canvas().Overlays().Top() == nil {
+		t.Fatal("there is no dialog")
+	}
+	u.win.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if u.win.Canvas().Overlays().Top() != nil || len(u.dialogs) != 0 {
+		t.Error("Escape does not close it")
+	}
+}
+
+func TestWindowSizes(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	for _, zoom := range []float32{1, 2, 1.5} {
+		u.setZoom(zoom)
+		expected := fyne.NewSize(pictureWidth/2*zoom, pictureHeight/2*zoom)
+		if size := u.screen.Size(); max(size.Width-expected.Width, expected.Width-size.Width) > 2 ||
+			max(size.Height-expected.Height, expected.Height-size.Height) > 2 {
+			t.Errorf("the screen is %v and not %v", size, expected)
+		}
+	}
+}
+
+func TestResetStopsAPaste(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	u.typeText(strings.Repeat("REM LONG\n", 100))
+	u.reset()
+	if pending := u.machine.keyboard.pendingPaste(); pending != 0 {
+		t.Errorf("%v characters left", pending)
+	}
+}
+
+func TestDebuggerInvalidValues(t *testing.T) {
+	queueMain(t)
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	u.showDebugger()
+	d := u.debugger
+	defer d.win.Close()
+	for text, isValid := range map[string]bool{"zz": false, "10000": false, "0X0d00": true, "$300": true} {
+		d.goTo(text)
+		if (d.entry.Validate() == nil) == false && isValid {
+			t.Errorf("%v is not accepted", text)
+		}
+	}
+	if d.address != 0x0d00 && d.address != 0x0300 {
+		t.Errorf("the address is %04x", d.address)
+	}
+	u.setMachine(nil)
+	d.update()
+	if !d.step.Disabled() || !d.run.Disabled() {
+		t.Error("the buttons work without a machine")
+	}
+}

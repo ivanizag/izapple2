@@ -13,7 +13,7 @@ packages of your distribution. On Linux the sound needs the ALSA developer files
 as well, `libasound2-dev` on Debian and Ubuntu.
 
 ``` terminal
-git clone github.com/ivanizag/izapple2
+git clone https://github.com/ivanizag/izapple2
 cd izapple2/frontend/a2fyne
 go build .
 ```
@@ -25,7 +25,7 @@ casa@servidor:~$ ./a2fyne
 ```
 
 The [command line options](command_line.md) are the same as everywhere else.
-They are not needed, as all of them can be changed on the window.
+They are not needed, as almost all of them can be changed on the window.
 
 ## The window
 
@@ -57,7 +57,8 @@ Files can be dropped on the window:
 
 - A disk dropped on a drive of the side panel goes to that drive.
 - Anywhere else, there is a question: which drive, or restart with it.
-- A WAV file goes to the tape player.
+- With several files, there is a question to restart with all of them.
+- A WAV file can go to the tape player or be used to restart.
 - A `.cfg` file starts that machine.
 
 ## Machines

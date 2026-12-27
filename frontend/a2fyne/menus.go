@@ -157,7 +157,7 @@ func (u *ui) machineMenu() *fyne.Menu {
 		s = &status{}
 	}
 
-	power := item("Power on", nil, u.powerCycle)
+	power := item("Power on", key(fyne.KeyR, ctrlShift), u.powerCycle)
 	if on {
 		power = item("Turn off and on", key(fyne.KeyR, ctrlShift), u.powerCycle)
 	}

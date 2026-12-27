@@ -112,8 +112,8 @@ func (s *sidebar) update(st *status) {
 func (s *sidebar) updateHardDisks() {
 	settings := s.u.machine.settings
 	type unit struct {
-		slot        int
-		param, path string
+		slot, number int // The units are numbered with the images there are
+		param, path  string
 	}
 	units := []unit{}
 	for slot := range 8 {
@@ -121,10 +121,12 @@ func (s *sidebar) updateHardDisks() {
 		if card != "smartport" && card != "prodosblock" {
 			continue
 		}
+		number := 0
 		for i := 1; i <= 8; i++ {
 			param := fmt.Sprintf("image%v", i)
 			if path := params[param]; path != "" {
-				units = append(units, unit{slot, param, path})
+				number++
+				units = append(units, unit{slot, number, param, path})
 			}
 		}
 	}
@@ -135,16 +137,19 @@ func (s *sidebar) updateHardDisks() {
 			change := func(path string) {
 				settings := s.u.currentSettings()
 				setSlotParam(settings, un.slot, un.param, path)
-				s.u.mediaUsed(path)
+				if path != "" {
+					s.u.mediaUsed(path)
+				}
 				s.u.start(settings)
 			}
+			remove := newSmallIconButton(s.u.tips, iconEject, "Remove it, restarting the machine", func() { change("") })
 			button := newSmallIconButton(s.u.tips, theme.FolderOpenIcon(), "Change it, restarting the machine", func() {
 				s.u.chooseFile(s.u.win, "Choose a hard disk", diskExtensions, change)
 			})
 			name := newTitle(mediaTitle(un.path))
 			s.hardDisks.Add(newPanel(container.NewBorder(nil,
-				newCaption(fmt.Sprintf("Slot %v, %s", un.slot, strings.Replace(un.param, "image", "unit ", 1))),
-				widget.NewIcon(iconHardDisk), button, name)))
+				newCaption(fmt.Sprintf("Slot %v, unit %v", un.slot, un.number)),
+				widget.NewIcon(iconHardDisk), container.NewHBox(button, remove), name)))
 		}
 	}
 }
@@ -154,6 +159,9 @@ func (s *sidebar) driveAt(position fyne.Position) int {
 	tabs := s.object.(*container.AppTabs)
 	if !s.u.sidebarShown || s.u.win.FullScreen() || tabs.SelectedIndex() != 0 {
 		return -1
+	}
+	if !contains(tabs.Selected().Content, position) {
+		return -1 // The panels go on out of sight
 	}
 	for i, p := range s.panels {
 		if contains(p.object, position) {
@@ -523,7 +531,10 @@ func (p *inputPanel) update() {
 	if j.usingMouse {
 		description += "\nThe mouse moves the joystick"
 	}
-	setText(p.pads, description)
+	if p.pads.Text != description {
+		p.pads.SetText(description)
+		p.object.Refresh() // It can have more lines now
+	}
 
 	for i := range p.paddles {
 		value, plugged := j.ReadPaddle(i)

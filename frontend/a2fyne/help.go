@@ -76,7 +76,7 @@ func (u *ui) showHelp() {
 func (u *ui) showAbout() {
 	logo := canvas.NewImageFromResource(iconApp)
 	logo.FillMode = canvas.ImageFillContain
-	logo.SetMinSize(fyne.NewSquareSize(96))
+	logo.SetMinSize(fyne.NewSquareSize(64))
 	name := widget.NewLabelWithStyle(appName, fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 	name.SizeName = "headingText"
 	center := func(text string) *widget.Label {

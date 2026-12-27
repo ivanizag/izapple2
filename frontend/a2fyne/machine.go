@@ -330,6 +330,9 @@ func (u *ui) attach(m *machine) {
 	u.screen.setMachineOff(false)
 	u.refreshMenus()
 	u.sidebar.machineChanged()
+	if u.debugger != nil {
+		u.debugger.update()
+	}
 	u.focusScreen()
 }
 
@@ -353,6 +356,9 @@ func (u *ui) powerOff() {
 	u.screen.setMachineOff(true)
 	u.refreshMenus()
 	u.sidebar.machineChanged()
+	if u.debugger != nil {
+		u.debugger.update()
+	}
 	u.statusBar.update(nil, u)
 	u.toolbar.update(nil)
 }

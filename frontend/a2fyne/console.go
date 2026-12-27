@@ -157,6 +157,19 @@ func (u *ui) showConsole() {
 		})
 	list.HideSeparators = true
 
+	// The long lines are cut on the list, the one selected is shown complete
+	selected := widget.NewLabel("")
+	selected.Wrapping = fyne.TextWrapBreak
+	selected.TextStyle.Monospace = true
+	selected.SizeName = theme.SizeNameCaptionText
+	selected.Hide()
+	list.OnSelected = func(id widget.ListItemID) {
+		if id < len(lines) {
+			selected.SetText(lines[id])
+			selected.Show()
+		}
+	}
+
 	filter := widget.NewEntry()
 	filter.SetPlaceHolder("Filter")
 	follow := widget.NewCheck("Follow", nil)
@@ -200,7 +213,7 @@ func (u *ui) showConsole() {
 		}
 	}
 
-	win.SetContent(container.NewBorder(container.NewVBox(tools, filter), nil, nil, nil, list))
+	win.SetContent(container.NewBorder(container.NewVBox(tools, filter), selected, nil, nil, list))
 	win.Resize(fyne.NewSize(860, 480))
 	stop := repeat(consoleRefreshTime, func() {
 		if u.console.changeCount() != shown {

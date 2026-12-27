@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -58,6 +59,7 @@ type ui struct {
 	sidebar    *sidebar
 	statusBar  *statusBar
 	split      *container.Split
+	dialogs    []dialog.Dialog // The ones open on the main window, the last is on top
 	center     *fyne.Container // The screen, alone or with the side panel
 	chromeTop  *fyne.Container
 	debugger   *debuggerWindow
@@ -129,6 +131,10 @@ func newUI(a fyne.App) *ui {
 // connectCanvas sends to the screen the keys pressed when nothing has the focus
 func (u *ui) connectCanvas() {
 	u.win.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
+		if event.Name == fyne.KeyEscape && len(u.dialogs) > 0 {
+			u.dialogs[len(u.dialogs)-1].Hide()
+			return
+		}
 		if u.win.Canvas().Overlays().Top() == nil {
 			u.focusScreen()
 			u.screen.TypedKey(event)
@@ -240,7 +246,10 @@ func (u *ui) updateStatus(s *status) {
 func (u *ui) renderFrames() {
 	var previous *image.RGBA
 	var pending atomic.Bool
+	const pausedFrames = 5 // The screen can still change, with another monitor
+	frame := 0
 	for range time.Tick(framePeriod) {
+		frame++
 		if pending.Swap(true) {
 			continue // The window is late, skip this one
 		}
@@ -248,6 +257,10 @@ func (u *ui) renderFrames() {
 		m, mode := u.rendered.Load(), int(u.renderedMode.Load())
 		if m == nil || m.dead.Load() {
 			previous = nil
+			pending.Store(false)
+			continue
+		}
+		if previous != nil && m.a.IsPaused() && frame%pausedFrames != 0 {
 			pending.Store(false)
 			continue
 		}
@@ -328,8 +341,17 @@ func (u *ui) showConfirm(title string, text string, confirm string, action func(
 
 // showDialog shows a dialog, giving the keyboard back to the machine after it
 func (u *ui) showDialog(d dialog.Dialog) {
-	d.SetOnClosed(u.focusScreen)
+	u.trackDialog(d)
 	d.Show()
+}
+
+// trackDialog makes a dialog of the main window close with Escape
+func (u *ui) trackDialog(d dialog.Dialog) {
+	u.dialogs = append(u.dialogs, d)
+	d.SetOnClosed(func() {
+		u.dialogs = slices.DeleteFunc(u.dialogs, func(other dialog.Dialog) bool { return other == d })
+		u.focusScreen()
+	})
 }
 
 // Commands on the machine
@@ -350,6 +372,7 @@ func (u *ui) togglePause() {
 
 func (u *ui) reset() {
 	if u.machine != nil {
+		u.machine.keyboard.cancelPaste()
 		u.machine.command(izapple2.CommandReset)
 		u.showMessage("Reset")
 	}
@@ -365,6 +388,7 @@ func (u *ui) reboot() {
 		u.powerCycle()
 		return
 	}
+	u.machine.command(izapple2.CommandStart) // Paused it would not see the key
 	u.joysticks.update(func(p *shared.Paddles) { p.SetOpenApple(true) })
 	u.reset()
 	time.AfterFunc(500*time.Millisecond, func() {
@@ -413,10 +437,10 @@ func (u *ui) speedDialog() {
 		return
 	}
 	entry := widget.NewEntry()
-	entry.Text = strconv.FormatFloat(u.machine.a.GetClockMhz(), 'f', -1, 64)
+	entry.Text = strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", u.machine.a.GetClockMhz()), "0"), ".")
 	entry.Validator = func(text string) error {
-		if speed, err := strconv.ParseFloat(text, 64); err != nil || !(speed > 0) || math.IsInf(speed, 0) {
-			return errors.New("it has to be a number over zero")
+		if speed, err := strconv.ParseFloat(text, 64); err != nil || !(speed >= 0.001 && speed <= 100_000) {
+			return errors.New("it has to be a number, from 0.001")
 		}
 		return nil
 	}
@@ -427,8 +451,10 @@ func (u *ui) speedDialog() {
 			}
 		}, u.win)
 	d.Resize(fyne.NewSize(320, 160))
+	entry.OnSubmitted = func(string) { d.Submit() }
 	u.showDialog(d)
 	u.win.Canvas().Focus(entry)
+	entry.TypedShortcut(&fyne.ShortcutSelectAll{})
 }
 
 func (u *ui) toggleForceCaps() {
@@ -543,7 +569,12 @@ func (u *ui) setZoom(zoom float32) {
 	const width, height = pictureWidth / 2, pictureHeight / 2
 	scale := u.win.Canvas().Scale()
 	around := u.win.Canvas().Size().Subtract(u.screen.Size())
-	u.win.Resize(fyne.NewSize(width*zoom/scale, height*zoom/scale).Add(around))
+	size := fyne.NewSize(width*zoom/scale, height*zoom/scale)
+	if u.sidebarShown {
+		// The side panel keeps its width, and it is placed as a proportion
+		u.split.SetOffset(float64(size.Width / (size.Width + u.sidebar.object.Size().Width)))
+	}
+	u.win.Resize(size.Add(around))
 }
 
 // Screenshots and text
@@ -552,7 +583,7 @@ func (u *ui) quickScreenshot() {
 	if u.machine == nil {
 		return
 	}
-	name := fmt.Sprintf("izapple2 %s.png", time.Now().Format("2006-01-02 15.04.05"))
+	name := fmt.Sprintf("izapple2 %s.png", time.Now().Format("2006-01-02 15.04.05.000"))
 	u.saveScreenshot(filepath.Join(u.prefs.screenshotsFolder(), name))
 }
 
