@@ -26,10 +26,6 @@ go build .
 cd frontend/a2sdl3
 go build .
 
-# Build WASM frontend
-cd frontend/a2wasm
-go build .
-
 # Build console frontend
 cd frontend/console
 go build .
