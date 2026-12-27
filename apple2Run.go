@@ -14,6 +14,13 @@ const (
 const (
 	maxWaitDuration = 100 * time.Millisecond
 	cpuSpinLoops    = 100
+
+	// With very low speeds a few instructions take a long time. Stop to wait
+	// before it is so long that it would be skipped.
+	maxSpinDuration = 20 * time.Millisecond
+
+	// How often the commands are attended while the emulation is paused
+	pausedPollDuration = 20 * time.Millisecond
 )
 
 // commandOutcome tells the run loop what a drained command requires from it
@@ -72,17 +79,23 @@ func (a *Apple2) Start(paused bool) {
 	for {
 		// Run cpu steps
 		if !a.paused.Load() {
+			bp := a.cycleBreakpoint.Load()
+			start := a.cycles
 			for i := 0; i < cpuSpinLoops; i++ {
 				a.stepInstruction()
+				if bp != 0 && a.cycles >= bp ||
+					float64(a.cycles-start)*a.cycleDurationNs > float64(maxSpinDuration) {
+					break
+				}
 			}
 
-			if bp := a.cycleBreakpoint.Load(); bp != 0 && a.cycles >= bp {
+			if bp != 0 && a.cycles >= bp {
 				a.breakPoint.Store(true)
 				a.cycleBreakpoint.Store(0)
 				a.paused.Store(true)
 			}
 		} else {
-			time.Sleep(200 * time.Millisecond)
+			time.Sleep(pausedPollDuration)
 		}
 
 		// Execute meta commands
@@ -92,6 +105,7 @@ func (a *Apple2) Start(paused bool) {
 		case commandOutcomeResync:
 			referenceTime = time.Now()
 			speedReferenceTime = referenceTime
+			speedReferenceCycles = a.cycles
 		}
 
 		if a.cycleDurationNs != 0 && a.fastRequestsCounter <= 0 {
@@ -147,30 +161,26 @@ func (a *Apple2) stepInstruction() {
 // the run loop has to do about them
 func (a *Apple2) drainCommands() commandOutcome {
 	outcome := commandOutcomeNone
-	for {
-		select {
-		case command := <-a.commandChannel:
-			switch command.getId() {
-			case CommandKill:
-				return commandOutcomeKill
-			case CommandPause:
-				a.paused.Store(true)
-			case CommandStart:
-				if a.paused.Load() {
-					a.paused.Store(false)
-					outcome = commandOutcomeResync
-				}
-			case CommandPauseUnpause:
-				a.paused.Store(!a.paused.Load())
+	for command := a.commands.pop(); command != nil; command = a.commands.pop() {
+		switch command.getId() {
+		case CommandKill:
+			return commandOutcomeKill
+		case CommandPause:
+			a.paused.Store(true)
+		case CommandStart:
+			if a.paused.Load() {
+				a.paused.Store(false)
 				outcome = commandOutcomeResync
-			default:
-				// Execute the other commands
-				a.executeCommand(command)
 			}
+		case CommandPauseUnpause:
+			a.paused.Store(!a.paused.Load())
+			outcome = commandOutcomeResync
 		default:
-			return outcome
+			// Execute the other commands
+			a.executeCommand(command)
 		}
 	}
+	return outcome
 }
 
 func (a *Apple2) reset() {

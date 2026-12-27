@@ -59,12 +59,12 @@ func getTracerFactory() map[string]*traceBuilder {
 	}
 	tracerFactory["ss"] = &traceBuilder{
 		name:        "ss",
-		description: "Trace sotfswiches calls",
+		description: "Trace softswitches calls",
 		connectFunc: func(a *Apple2) { a.io.setTrace(true) },
 	}
 	tracerFactory["ssreg"] = &traceBuilder{
 		name:        "ssreg",
-		description: "Trace sotfswiches registrations",
+		description: "Trace softswitches registrations",
 		connectFunc: func(a *Apple2) { a.io.setTraceRegistrations(true) },
 	}
 	tracerFactory["panicss"] = &traceBuilder{
@@ -87,8 +87,8 @@ func getTracerFactory() map[string]*traceBuilder {
 		description:     "Trace CPM BDOS calls skipping terminal IO",
 		executionTracer: newTraceCpm(true),
 	}
-	tracerFactory["cpm"] = &traceBuilder{
-		name:            "cpm",
+	tracerFactory["cpmfull"] = &traceBuilder{
+		name:            "cpmfull",
 		description:     "Trace CPM BDOS calls",
 		executionTracer: newTraceCpm(false),
 	}

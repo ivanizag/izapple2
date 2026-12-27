@@ -30,7 +30,6 @@ func configure(configuration *configuration) (*Apple2, error) {
 	a.mmu = newMemoryManager(&a)
 	a.video = newVideo(&a)
 	a.io = newIoC0Page(&a)
-	a.commandChannel = make(chan command, 100)
 
 	// Before the cards, that take the random source when built
 	err := a.setStartTime(configuration.get(confStartTime))
@@ -193,6 +192,13 @@ func configure(configuration *configuration) (*Apple2, error) {
 	return &a, nil
 }
 
+// Limits for the speed of the machine. Below the minimum a single instruction
+// takes too long to be waited for.
+const (
+	minClockMhz = 0.001
+	maxClockMhz = 100_000
+)
+
 func (a *Apple2) setClockSpeed(speed string) error {
 	if speed == "full" {
 		a.cycleDurationNs = 0
@@ -202,8 +208,8 @@ func (a *Apple2) setClockSpeed(speed string) error {
 		a.cycleDurationNs = 1000.0 / cpuClockEuroMhz
 	} else {
 		clockMhz, err := strconv.ParseFloat(speed, 64)
-		if err != nil {
-			return fmt.Errorf("invalid clock speed: %s", speed)
+		if err != nil || !(clockMhz >= minClockMhz && clockMhz <= maxClockMhz) {
+			return fmt.Errorf("invalid clock speed: %s, it has to be from %v to %v MHz, or 'full'", speed, minClockMhz, maxClockMhz)
 		}
 		a.cycleDurationNs = 1000.0 / clockMhz
 	}
