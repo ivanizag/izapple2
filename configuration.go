@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"slices"
+
+	"github.com/ivanizag/izapple2/storage"
 )
 
 const configSuffix = ".cfg"
@@ -164,8 +166,18 @@ func mergeConfigs(base *configuration, addition *configuration) *configuration {
 	return result
 }
 
+// get returns a configuration with the values of its parents. The ones without a
+// parent have the base configuration as their parent.
 func (c *configurationModels) get(name string) (*configuration, error) {
+	return c.getWithParents(name, nil)
+}
+
+func (c *configurationModels) getWithParents(name string, children []string) (*configuration, error) {
 	name = strings.TrimSpace(name)
+	if slices.Contains(children, name) {
+		return nil, fmt.Errorf("the configuration %s is its own parent", name)
+	}
+	children = append(children, name)
 	if name == noModel {
 		name = baseConfiguration
 	}
@@ -192,16 +204,31 @@ func (c *configurationModels) get(name string) (*configuration, error) {
 
 	parentName, hasParent := config.getHas(confParent)
 	if !hasParent {
-		return config, nil
+		if name == baseConfiguration {
+			return config, nil
+		}
+		parentName = baseConfiguration
+	}
+	if _, isModel := c.preconfiguredConfigs[parentName]; !isModel && parentName != noModel &&
+		strings.HasSuffix(strings.ToLower(parentName), configSuffix) && !filepath.IsAbs(parentName) {
+		// The parent can be next to the file that names it
+		if sibling := filepath.Join(filepath.Dir(name), parentName); isFile(sibling) {
+			parentName = sibling
+		}
 	}
 
-	parent, err := c.get(parentName)
+	parent, err := c.getWithParents(parentName, children)
 	if err != nil {
 		return nil, err
 	}
 
 	result := mergeConfigs(parent, config)
 	return result, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func (c *configurationModels) availableModels() []string {
@@ -235,7 +262,7 @@ func setupFlags(models *configurationModels, configuration *configuration) error
 		confCharRom:           "rom file for the character generator",
 		confCpu:               "cpu type, can be '6502' or '65c02'",
 		confSpeed:             "cpu speed in Mhz, can be 'ntsc', 'pal', 'full' or a decimal nunmber",
-		confMods:              "comma separated list of mods applied to the board, available mods are 'shift', 'four-colors",
+		confMods:              "comma separated list of mods applied to the board, the one available is 'four-colors'",
 		confRamworks:          "memory to use with RAMWorks card, max is 16384",
 		confNsc:               "add a DS1216 No-Slot-Clock on the main ROM (use 'main') or a slot ROM",
 		confTrace:             "trace CPU execution with one or more comma separated tracers",
@@ -312,6 +339,7 @@ var diskAliases = map[string]string{
 	"cardcat": "<internal>/Card Cat 1.7.dsk",
 }
 
+// applyDiskAliases returns the file for the short names of the embedded disks
 func applyDiskAliases(filename string) string {
 	if alias, ok := diskAliases[filename]; ok {
 		return alias
@@ -367,15 +395,11 @@ func processPositionalFilenames(config *configuration, filenames []string) error
 	}
 
 	// Configure diskette slots (s6 and s5)
-	if len(diskettes) == 1 {
-		config.set(confS6, fmt.Sprintf("diskii,disk1=\"%s\"", diskettes[0]))
-	} else if len(diskettes) >= 2 {
-		config.set(confS6, fmt.Sprintf("diskii,disk1=\"%s\",disk2=\"%s\"", diskettes[0], diskettes[1]))
+	if len(diskettes) > 0 {
+		setSlotMedia(config, confS6, "diskii", "disk", 1, diskettes[:min(2, len(diskettes))])
 	}
-	if len(diskettes) == 3 {
-		config.set(confS5, fmt.Sprintf("diskii,disk1=\"%s\"", diskettes[2]))
-	} else if len(diskettes) >= 4 {
-		config.set(confS5, fmt.Sprintf("diskii,disk1=\"%s\",disk2=\"%s\"", diskettes[2], diskettes[3]))
+	if len(diskettes) > 2 {
+		setSlotMedia(config, confS5, "diskii", "disk", 1, diskettes[2:min(4, len(diskettes))])
 	}
 	if len(diskettes) > 4 {
 		return fmt.Errorf("up to 4 diskettes can be loaded, %v found", len(diskettes))
@@ -385,22 +409,66 @@ func processPositionalFilenames(config *configuration, filenames []string) error
 	if len(blockDevices) > 8 {
 		return fmt.Errorf("up to 8 block devices can be loaded, %v found", len(blockDevices))
 	}
-	if len(blockDevices) > 0 {
-		config.set(confS7, fmt.Sprintf("smartport,image1=\"%s\"", blockDevices[0]))
+	if len(diskettes) > 2 && len(blockDevices) > 2 {
+		return fmt.Errorf("there is no slot for %v diskettes and %v block devices", len(diskettes), len(blockDevices))
+	}
+	if len(diskettes) > 2 && len(blockDevices) == 2 {
+		// The slot 5 has diskettes, the two that ProDOS can see fit in slot 7
+		setSlotMedia(config, confS7, "smartport", "image", 1, blockDevices)
+	} else if len(blockDevices) > 0 {
+		setSlotMedia(config, confS7, "smartport", "image", 1, blockDevices[:1])
 		if len(blockDevices) > 1 {
-			var smartportConfig strings.Builder
-			smartportConfig.WriteString("smartport")
-			for i, filename := range blockDevices {
-				if i == 0 {
-					continue
-				}
-				smartportConfig.WriteString(fmt.Sprintf(",image%v=\"%s\"", i+1, filename))
-			}
-			config.set(confS5, smartportConfig.String())
+			setSlotMedia(config, confS5, "smartport", "image", 2, blockDevices[1:])
 		}
 	}
 
 	return nil
+}
+
+/*
+setSlotMedia puts files in the drives of a card. If the slot has already that
+card, or one that can have the same files, its other parameters are kept: the
+save directory, for example, is there to protect the images.
+*/
+func setSlotMedia(config *configuration, slotKey string, card string, param string, first int, filenames []string) {
+	current := noCardName
+	if value, ok := config.getHas(slotKey); ok {
+		current = value
+	}
+	currentCard, params := ParseSlotConfiguration(current)
+	switch {
+	case currentCard == card:
+	case currentCard == "diskiiseq" && card == "diskii" && !slices.ContainsFunc(filenames, func(filename string) bool {
+		return !isWozResource(filename)
+	}):
+		card = currentCard
+	case currentCard == "prodosblock" && card == "smartport" && len(filenames) == 1:
+		card = currentCard
+	default:
+		params = nil
+	}
+
+	delete(params, "sectors13") // It is about the disk, and it is detected
+	for i := 1; i <= 8; i++ {
+		delete(params, fmt.Sprintf("%s%v", param, i))
+	}
+
+	var slotConfig strings.Builder
+	slotConfig.WriteString(card)
+	for i, filename := range filenames {
+		fmt.Fprintf(&slotConfig, ",%s%v=\"%s\"", param, first+i, filename)
+	}
+	slotConfig.WriteString(strings.TrimPrefix(FormatSlotConfiguration(card, params), card))
+	config.set(slotKey, slotConfig.String())
+}
+
+func isWozResource(filename string) bool {
+	data, _, err := LoadResource(filename)
+	if err != nil {
+		return false
+	}
+	_, err = storage.NewFileWoz(data)
+	return err == nil
 }
 
 /*
@@ -419,15 +487,9 @@ func placeApple2cFilenames(config *configuration, diskettes []string, blockDevic
 		return nil
 	}
 
-	var disks strings.Builder
-	disks.WriteString("iicdisk")
-	for i, filename := range diskettes {
-		disks.WriteString(fmt.Sprintf(",disk%v=\"%s\"", i+1, filename))
-	}
-	for i, filename := range blockDevices {
-		disks.WriteString(fmt.Sprintf(",image%v=\"%s\"", i+1, filename))
-	}
-	config.set(confS6, disks.String())
+	// Only the disks given are used, the other parameters of the port are kept
+	setSlotMedia(config, confS6, "iicdisk", "image", 1, blockDevices)
+	setSlotMedia(config, confS6, "iicdisk", "disk", 1, diskettes)
 	return nil
 }
 
@@ -477,7 +539,10 @@ func expandSlotConfiguration(configString string) (string, error) {
 		}
 
 		// Apply disk aliases
-		filename = applyDiskAliases(filename)
+		filename = applyDiskAliases(strings.Trim(filename, "\""))
+		if filename == "" {
+			continue
+		}
 
 		if strings.HasSuffix(strings.ToLower(filename), ".wav") {
 			return "", fmt.Errorf("a tape recording cannot be assigned to a slot, use -tape")
@@ -485,6 +550,9 @@ func expandSlotConfiguration(configString string) (string, error) {
 
 		// Try to load as diskette
 		_, err := LoadDiskette(filename, "")
+		if errors.Is(err, os.ErrNotExist) && !strings.ContainsAny(filename, "./\\") {
+			return "", fmt.Errorf("there is no card, disk or file named '%s'", filename)
+		}
 		if err == nil {
 			diskettes = append(diskettes, part) // Keep original part (may have quotes)
 		} else {
@@ -587,4 +655,62 @@ func (c *configuration) dump() {
 	for _, key := range keys {
 		fmt.Printf("  %s: %s\n", key, c.data[key])
 	}
+}
+
+// ParseSlotConfiguration splits the configuration of a slot in the card and
+// the parameters given to it. The parameters missing have the default value.
+func ParseSlotConfiguration(slotConfig string) (string, map[string]string) {
+	params := make(map[string]string)
+	parts := splitConfigurationString(slotConfig, ',')
+	if len(parts) == 0 {
+		return noCardName, params
+	}
+
+	for _, part := range parts[1:] {
+		sides := splitConfigurationString(part, '=')
+		if len(sides) == 0 {
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(sides[0]))
+		if len(sides) == 1 && !strings.Contains(part, "=") {
+			params[name] = "true"
+			continue
+		}
+		_, value, _ := strings.Cut(part, "=")
+		params[name] = strings.Trim(value, "\"")
+	}
+	return strings.TrimSpace(parts[0]), params
+}
+
+// FormatSlotConfiguration builds the configuration of a slot with a card and
+// its parameters. The ones empty or with the default value are left out.
+func FormatSlotConfiguration(card string, params map[string]string) string {
+	if card == "" || card == noCardName {
+		return noCardName
+	}
+
+	defaults := map[string]string{}
+	if builder, ok := getCardFactory()[card]; ok {
+		defaults = builder.fullDefaultParams()
+	}
+
+	names := make([]string, 0, len(params))
+	for name, value := range params {
+		if defaultValue, ok := defaults[name]; value == "" || ok && value == defaultValue {
+			continue
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	var out strings.Builder
+	out.WriteString(card)
+	for _, name := range names {
+		value := params[name]
+		if strings.ContainsAny(value, ",=") {
+			value = "\"" + value + "\""
+		}
+		fmt.Fprintf(&out, ",%s=%s", name, value)
+	}
+	return out.String()
 }

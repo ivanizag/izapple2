@@ -79,6 +79,9 @@ You can create custom model configuration files (`.cfg` format) and load them by
 izapple2 -model=myconfig.cfg
 ```
 
+The `parent` of a configuration can be a model or another `.cfg` file, looked for
+in the current directory and next to the file that names it.
+
 Set the `IZAPPLE2_CUSTOM_MODEL` environment variable to specify a default location for custom model files.
 
 ## Slot Configuration
@@ -287,7 +290,8 @@ The emulator automatically:
 1. Detects whether each file is a diskette (`.dsk`, `.do`, `.po` in diskette format), a tape recording (`.wav`) or block device
 2. Creates the appropriate card configuration:
    - **Diskettes** → `diskii` card in slot 6 (first two) and slot 5 (next two)
-   - **Block devices** → `smartport` card in slot 7 (first) and slot 5 (remaining)
+   - **Block devices** → `smartport` card in slot 7 (first) and slot 5 (remaining). With three or
+     four diskettes the slot 5 is taken, and up to two block devices go in slot 7
    - **WAV files** → cassette tape input, as with the `-tape` flag
 
 If a tape is the only file provided, no disk card is configured so that the machine goes directly to the BASIC prompt, ready to `LOAD` from the tape.
@@ -363,6 +367,8 @@ izapple2 -s6 dos33
 # Equivalent to: izapple2 -s6 diskii,disk1="<internal>/dos33.dsk"
 ```
 
+They can also be the value of the disks of a card: `-s6 diskii,disk1=dos33`.
+
 ## Reference
 
 Complete command line options reference:
@@ -385,7 +391,7 @@ Usage:  izapple2 [file]
   -model string
     	set base model, 'none' to give the board, rom and charrom as parameters (default "2enh")
   -mods string
-    	comma separated list of mods applied to the board, available mods are 'shift', 'four-colors
+    	comma separated list of mods applied to the board, the one available is 'four-colors'
   -nsc string
     	add a DS1216 No-Slot-Clock on the main ROM (use 'main') or a slot ROM (default "none")
   -profile
@@ -573,7 +579,7 @@ izapple2 mydisk.dsk
 izapple2 boot.dsk data1.dsk data2.dsk
 
 # Combine positional arguments with slot configuration
-izapple2 boot.dsk -s7 smartport,image1="harddisk.po"
+izapple2 -s7 smartport,image1="harddisk.po" boot.dsk
 ```
 
 ## Tips
