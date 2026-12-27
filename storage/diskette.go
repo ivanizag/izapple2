@@ -2,6 +2,7 @@ package storage
 
 import (
 	"errors"
+	"fmt"
 	"math/rand"
 )
 
@@ -13,12 +14,21 @@ type Diskette interface {
 	Write(quarterTrack int, value uint8, cycle uint64)
 	Is13Sectors() bool
 
-	// IsWriteProtected is what the drive tells the software: true when there
-	// is nowhere to keep what is written
+	// IsWriteProtected is what the drive tells the software. The diskettes
+	// that can't be saved are not protected, the writes are kept in memory.
 	IsWriteProtected() bool
+
+	// StoresChanges returns whether what is written is saved, on the image or
+	// on an overlay
+	StoresChanges() bool
 
 	// Commit stores what has been written and is still only in memory
 	Commit()
+}
+
+// warnNotStored tells the user that the changes to a diskette will be lost
+func warnNotStored(filename string) {
+	fmt.Printf("Warning: the changes to %v can't be saved, they are only in memory and will be lost\n", filename)
 }
 
 // SetRandomSource sets the source of the random bits a drive reads where a
@@ -60,6 +70,7 @@ func MakeDiskette(data []byte, filename string, writeable bool, overlayFilename 
 	if isFileNib(data) {
 		var d disketteNib
 		d.nib = newFileNib(data)
+		d.nib.filename = filename
 		return &d, nil
 	}
 

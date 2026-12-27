@@ -10,6 +10,7 @@ type disketteNib struct {
 	nib      *fileNib
 	position int
 	shifting bool // The next read is the latch shifting in a nibble
+	written  bool // There are changes, only in memory
 }
 
 /*
@@ -45,19 +46,30 @@ func (d *disketteNib) Read(quarterTrack int, cycle uint64) uint8 {
 	return value
 }
 
-// Write only turns the disk, the NIB images are read only
-func (d *disketteNib) Write(_ int, _ uint8, _ uint64) {
+func (d *disketteNib) Write(quarterTrack int, value uint8, _ uint64) {
+	track := quarterTrack / 4
 	d.shifting = false
+	d.nib.track[track][d.position] = value
+	d.written = true
 	d.position = (d.position + 1) % nibBytesPerTrack
 }
 
-// IsWriteProtected is always true, the changes to a NIB image are not stored
+// IsWriteProtected returns false, the writes are kept in memory
 func (d *disketteNib) IsWriteProtected() bool {
-	return true
+	return false
 }
 
-// Commit has nothing to store
-func (d *disketteNib) Commit() {}
+// StoresChanges returns false, the NIB images are never saved
+func (d *disketteNib) StoresChanges() bool {
+	return false
+}
+
+// Commit has nowhere to store the changes, it only warns
+func (d *disketteNib) Commit() {
+	if d.written {
+		d.nib.warnNotStored()
+	}
+}
 
 func (d *disketteNib) Is13Sectors() bool {
 	// It may be 13 sectors but we don't know
