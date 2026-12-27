@@ -17,6 +17,8 @@ const (
 	file2mgPreamble     = uint32(1196247346) // "2IMG"
 	file2mgFormatProdos = 1
 	file2mgVersion      = 1
+
+	file2mgFlagLocked = uint32(1) << 31
 )
 
 type file2mgHeader struct {
@@ -35,10 +37,10 @@ type file2mgHeader struct {
 	LengthCreator uint32
 }
 
-func parse2mg(reader io.Reader, size uint32) (*file2mgHeader, error) {
+func parse2mg(reader io.Reader, size int64) (*file2mgHeader, error) {
 	var header file2mgHeader
 	minHeaderSize := binary.Size(&header)
-	if size < uint32(minHeaderSize) {
+	if size < int64(minHeaderSize) {
 		return nil, errors.New("invalid 2MG file")
 	}
 
@@ -47,7 +49,7 @@ func parse2mg(reader io.Reader, size uint32) (*file2mgHeader, error) {
 		return nil, err
 	}
 
-	if size < header.OffsetData+header.Blocks*ProDosBlockSize {
+	if size < int64(header.OffsetData)+int64(header.Blocks)*int64(ProDosBlockSize) {
 		return nil, errors.New("the 2MG file is too small")
 	}
 

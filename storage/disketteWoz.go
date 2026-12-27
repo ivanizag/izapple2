@@ -10,6 +10,10 @@ See:
 	https://applesaucefdc.com/woz/
 */
 
+// maxBitsToCatchUp is several turns of the disk. When the software has not read
+// for longer, where the disk stopped being read makes no difference.
+const maxBitsToCatchUp = 1_000_000
+
 type disketteWoz struct {
 	data    *FileWoz
 	cycleOn uint64 // Cycle when the disk was last turned on
@@ -48,6 +52,7 @@ func newDisquetteWoz(f *FileWoz) (*disketteWoz, error) {
 func (d *disketteWoz) PowerOn(cycle uint64) {
 	d.turning = true
 	d.cycleOn = cycle
+	d.cycle = max(d.cycle, cycle) // It has not turned while it was off
 }
 
 func (d *disketteWoz) PowerOff(_ uint64) {
@@ -67,8 +72,13 @@ func (d *disketteWoz) Read(quarterTrack int, cycle uint64) uint8 {
 	cycles := cycle - d.cycle
 	deltaBits := cycles / cyclesPerBit // TODO: Use Woz optimal bit timing
 
+	if deltaBits > maxBitsToCatchUp {
+		skipped := deltaBits - maxBitsToCatchUp
+		d.cycle += skipped * cyclesPerBit
+		deltaBits = maxBitsToCatchUp
+	}
+
 	// Process bits from woz
-	// TODO: avoid processing too many bits if delta is big
 	for range deltaBits {
 		// Get next bit taking into account the MC3470 latency and weak bits
 		var fluxBit bool
