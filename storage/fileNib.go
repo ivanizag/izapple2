@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -33,6 +32,7 @@ type fileNib struct {
 	supportsWrite bool
 	filename      string
 	logicalOrder  *[16]int
+	sectors       [numberOfTracks][]byte // The tracks as they are on the image
 
 	// When set, the changes go to the overlay and the image is left alone
 	overlay *overlay
@@ -74,6 +74,7 @@ func newFileDsk(data []uint8, filename string) *fileNib {
 
 	for i := range numberOfTracks {
 		trackData := data[i*bytesPerTrack : (i+1)*bytesPerTrack]
+		f.sectors[i] = trackData
 		f.track[i] = nibEncodeTrack(trackData, defaultVolumeTag, byte(i), f.logicalOrder)
 	}
 
@@ -85,12 +86,14 @@ func (f *fileNib) saveTrack(track int) {
 		return
 	}
 
-	data, err := nibDecodeTrack(f.track[track], f.logicalOrder)
-	if err != nil {
-		f.supportsWrite = false
-		fmt.Printf("Data written can't be decoded from nibbles\n")
-		return
+	data, lost := nibDecodeTrack(f.track[track], f.logicalOrder, f.sectors[track])
+	if lost != 0 {
+		// The software can write in formats that do not fit on the image. The
+		// image keeps what it had on those sectors.
+		fmt.Printf("Track %v of %v has %v sectors that can't be stored on the image\n",
+			track, f.filename, lost)
 	}
+	f.sectors[track] = data
 
 	if f.overlay != nil {
 		// The changes are kept apart, the image loaded is not modified
@@ -298,11 +301,17 @@ func findProlog(diskPrologByte3 uint8, data []byte, position int) int {
 	return -1
 }
 
-func nibDecodeTrack(data []byte, logicalOrder *[16]int) ([]byte, error) {
-	b := make([]byte, bytesPerTrack) // Buffer slice with enough capacity
+/*
+nibDecodeTrack returns the content of the sectors of a track. The sectors that
+are missing or damaged keep the content on previous, and are counted as lost.
+*/
+func nibDecodeTrack(data []byte, logicalOrder *[16]int, previous []byte) (decoded []byte, lost int) {
+	b := make([]byte, bytesPerTrack)
+	copy(b, previous)
 
 	i := int(0)
 	l := len(data)
+	var found [numberOfSectors]bool
 
 	for {
 		// Find address field prolog
@@ -314,48 +323,69 @@ func nibDecodeTrack(data []byte, logicalOrder *[16]int) ([]byte, error) {
 
 		// We just want the sector from the address field, we ignore the rest, no error detection
 		sector := oddEvenDecodeByte(data[(i+4)%l], data[(i+5)%l])
-		logicalSector := logicalOrder[sector]
-		dst := int(logicalSector) * bytesPerSector
-
-		// Find data prolog
-		i += 8 + 3 // We skip the four two byte fields and the epilog
-		i = findProlog(diskPrologByte3Data, data, i)
-		if i == -1 {
-			return nil, errors.New("address field without data field in nib data")
+		if sector >= numberOfSectors {
+			continue
 		}
 
-		// Read secondary buffer
-		prevV := byte(0)
-		for j := range secondaryBufferSize {
-			w := sixAndTwoUntranslateTable[data[i%l]]
-			if w == -1 {
-				return nil, errors.New("invalid byte from nib data")
-			}
-			v := byte(w) ^ prevV
-			prevV = v
-			for k := range 3 {
-				// The elements of the secondary buffer add two bits to three bytes
-				offset := j + k*secondaryBufferSize
-				if offset < bytesPerSector {
-					b[dst+offset] |= ((v & 0x02) >> 1) | ((v & 0x01) << 1)
-				}
-				v >>= 2
-			}
-			i++
+		// Find data prolog, it has to be before the next sector
+		next := findProlog(diskPrologByte3Address, data, i)
+		start := findProlog(diskPrologByte3Data, data, i+8+3) // We skip the four two byte fields and the epilog
+		if start == -1 || start > next {
+			continue
 		}
 
-		// Read primary buffer
-		for j := range primaryBufferSize {
-			w := sixAndTwoUntranslateTable[data[i%l]]
-			if w == -1 {
-				return nil, errors.New("invalid byte from nib data")
-			}
-			v := byte(w) ^ prevV
-			b[dst+j] |= v << 2 // The elements of the secondary buffer are the 6 MSB bits
-			prevV = v
-			i++
+		content, ok := nibDecodeSector(data, start)
+		if !ok {
+			continue
 		}
+		copy(b[logicalOrder[sector]*bytesPerSector:], content)
+		found[sector] = true
 	}
 
-	return b, nil
+	for _, ok := range found {
+		if !ok {
+			lost++
+		}
+	}
+	return b, lost
+}
+
+// nibDecodeSector returns the content of the data field that starts on a
+// position of the track, or false if it has invalid nibbles
+func nibDecodeSector(data []byte, i int) ([]byte, bool) {
+	b := make([]byte, bytesPerSector)
+	l := len(data)
+
+	// Read secondary buffer
+	prevV := byte(0)
+	for j := range secondaryBufferSize {
+		w := sixAndTwoUntranslateTable[data[i%l]]
+		if w == -1 {
+			return nil, false
+		}
+		v := byte(w) ^ prevV
+		prevV = v
+		for k := range 3 {
+			// The elements of the secondary buffer add two bits to three bytes
+			offset := j + k*secondaryBufferSize
+			if offset < bytesPerSector {
+				b[offset] |= ((v & 0x02) >> 1) | ((v & 0x01) << 1)
+			}
+			v >>= 2
+		}
+		i++
+	}
+
+	// Read primary buffer
+	for j := range primaryBufferSize {
+		w := sixAndTwoUntranslateTable[data[i%l]]
+		if w == -1 {
+			return nil, false
+		}
+		v := byte(w) ^ prevV
+		b[j] |= v << 2 // The elements of the secondary buffer are the 6 MSB bits
+		prevV = v
+		i++
+	}
+	return b, true
 }

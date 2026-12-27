@@ -54,11 +54,12 @@ func NewBlockDiskFile(file *os.File, readOnly bool) (BlockDisk, error) {
 		return nil, err
 	}
 
-	size := uint32(fileInfo.Size())
-	bd.blocks, bd.dataOffset, err = getBlockAndOffset(bd.file, size)
+	locked := false
+	bd.blocks, bd.dataOffset, locked, err = getBlockAndOffset(bd.file, fileInfo.Size())
 	if err != nil {
 		return nil, err
 	}
+	bd.readOnly = readOnly || locked
 	return &bd, nil
 }
 
@@ -68,31 +69,35 @@ func NewBlockDiskMemory(data []uint8) (BlockDisk, error) {
 	bd.readOnly = true
 
 	var err error
-	bd.blocks, bd.dataOffset, err = getBlockAndOffset(bytes.NewReader(data), uint32(len(data)))
+	bd.blocks, bd.dataOffset, _, err = getBlockAndOffset(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, err
 	}
 	return &bd, nil
 }
 
-func getBlockAndOffset(reader io.Reader, size uint32) (uint32, uint32, error) {
+// getBlockAndOffset returns the blocks of the disk, where they start on the
+// file and whether the image is marked as locked
+func getBlockAndOffset(reader io.Reader, size int64) (uint32, uint32, bool, error) {
 	header, err := parse2mg(reader, size)
 	if err == nil {
 		// It's a 2mg file
-		return header.Blocks, header.OffsetData, nil
+		return header.Blocks, header.OffsetData, header.Flags&file2mgFlagLocked != 0, nil
 	}
 
 	// Let's try to load as raw ProDOS Blocks
-	if size > ProDosBlockSize*proDosMaxBlocks {
-		return 0, 0, fmt.Errorf("file is too big OR %s", err.Error())
+	if size == 0 {
+		return 0, 0, false, errors.New("the file is empty")
 	}
-
-	if size%ProDosBlockSize != 0 {
-		return 0, 0, fmt.Errorf("file size os invalid OR %s", err.Error())
+	if size > int64(ProDosBlockSize)*int64(proDosMaxBlocks) {
+		return 0, 0, false, fmt.Errorf("it is not a disk image, the file is too big and is not a 2MG file: %w", err)
+	}
+	if size%int64(ProDosBlockSize) != 0 {
+		return 0, 0, false, fmt.Errorf("it is not a disk image, the size is not a number of blocks and it is not a 2MG file: %w", err)
 	}
 
 	// It's a valid raw file
-	return size / ProDosBlockSize, 0, nil
+	return uint32(size / int64(ProDosBlockSize)), 0, false, nil
 }
 
 // GetSizeInBlocks returns the number of blocks of the device
@@ -112,7 +117,7 @@ func (bd *blockDiskFile) Read(block uint32) ([]uint8, error) {
 
 	buf := make([]uint8, ProDosBlockSize)
 
-	offset := int64(bd.dataOffset + block*ProDosBlockSize)
+	offset := int64(bd.dataOffset) + int64(block)*int64(ProDosBlockSize)
 	_, err := bd.file.ReadAt(buf, offset)
 	if err != nil {
 		return nil, err
@@ -126,8 +131,8 @@ func (bd *blockDiskMemory) Read(block uint32) ([]uint8, error) {
 		return nil, errors.New("disk block number is too big")
 	}
 
-	offset := bd.dataOffset + block*ProDosBlockSize
-	return bd.data[offset : offset+ProDosBlockSize], nil
+	offset := int64(bd.dataOffset) + int64(block)*int64(ProDosBlockSize)
+	return bd.data[offset : offset+int64(ProDosBlockSize)], nil
 }
 
 func (bd *blockDiskFile) Write(block uint32, data []uint8) error {
@@ -138,7 +143,7 @@ func (bd *blockDiskFile) Write(block uint32, data []uint8) error {
 		return errors.New("disk block number is too big")
 	}
 
-	offset := int64(bd.dataOffset + block*ProDosBlockSize)
+	offset := int64(bd.dataOffset) + int64(block)*int64(ProDosBlockSize)
 	_, err := bd.file.WriteAt(data, offset)
 	if err != nil {
 		return err

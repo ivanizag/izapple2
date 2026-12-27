@@ -98,9 +98,9 @@ func testWriteTrack(t *testing.T, d *disketteWoz, data []byte) {
 
 func testReadTrack(t *testing.T, f *FileWoz) []byte {
 	t.Helper()
-	data, err := nibDecodeTrack(f.DumpTrackAsNib(0), &dos33SectorsLogicalOrder)
-	if err != nil {
-		t.Fatal(err)
+	data, lost := nibDecodeTrack(f.DumpTrackAsNib(0), &dos33SectorsLogicalOrder, nil)
+	if lost != 0 {
+		t.Fatalf("%v sectors can't be decoded", lost)
 	}
 	return data
 }

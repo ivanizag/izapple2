@@ -80,6 +80,10 @@ func parseWavFile(data []uint8) (*wavFile, error) {
 	if w.channels < 1 || w.sampleRate < 1 || w.blockAlign < 1 {
 		return nil, fmt.Errorf("invalid WAV file")
 	}
+	if w.blockAlign < w.channels*(w.bitsPerSample/8) {
+		return nil, fmt.Errorf("invalid WAV file, the samples of %v channels do not fit in %v bytes",
+			w.channels, w.blockAlign)
+	}
 	if w.audioFormat == wavFormatPCM &&
 		(w.bitsPerSample == 8 || w.bitsPerSample == 16 || w.bitsPerSample == 24 || w.bitsPerSample == 32) {
 		// Supported
