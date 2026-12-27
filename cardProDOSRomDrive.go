@@ -41,6 +41,10 @@ func newCardProDOSRomDriveBuilder() *cardBuilder {
 				return nil, err
 			}
 
+			if len(data) < 0x400 {
+				return nil, fmt.Errorf("%s is not an image for the ProDOS ROM drive, it is too small", image)
+			}
+
 			var c CardProDOSRomDrive
 			c.data = data
 			c.loadRom(data[0x300:0x400], cardRomSimple)
@@ -65,6 +69,9 @@ func (c *CardProDOSRomDrive) assign(a *Apple2, slot int) {
 		c.addCardSoftSwitchR(iCopy, func() uint8 {
 			offset := uint32(c.address)<<4 + uint32(iCopy)
 			offset &= proDOSRomDriveMask
+			if int(offset) >= len(c.data) {
+				return 0xff
+			}
 			return c.data[offset]
 		}, fmt.Sprintf("READ%X", iCopy))
 	}

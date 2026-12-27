@@ -1,5 +1,7 @@
 package izapple2
 
+import "fmt"
+
 /*
 	Brain board II card for Apple II
 
@@ -62,9 +64,12 @@ func newCardBrainBoardIIBuilder() *cardBuilder {
 			var err error
 			c.highBank = false // Start with wozaniam by default
 			c.dip2 = paramsGetBool(params, "dip2")
-			c.forceBank, err = paramsGetInt(params, "bank")
-			if err != nil {
-				c.forceBank = noForceBank
+			c.forceBank = noForceBank
+			if params["bank"] != "no" {
+				c.forceBank, err = paramsGetIntInRange(params, "bank", 0, 3)
+				if err != nil {
+					return nil, err
+				}
 			}
 
 			// The ROM has:xaa-wozaniam xab-applesoft xac-wozaniam xad-integer
@@ -75,6 +80,12 @@ func newCardBrainBoardIIBuilder() *cardBuilder {
 			}
 
 			c.pages = len(data) / 0x4000
+			if c.forceBank != noForceBank && (c.forceBank < 0 || c.forceBank >= c.pages) {
+				return nil, fmt.Errorf("the ROM %s does not have the bank %v", romFile, c.forceBank)
+			}
+			if c.forceBank == noForceBank && (c.pages < 2 || c.dip2 && c.pages < 4) {
+				return nil, fmt.Errorf("the ROM %s is too small, it has %v banks of 16 KB", romFile, c.pages)
+			}
 			c.rom = data
 			c.romCxxx = &c
 			return &c, nil
