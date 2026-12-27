@@ -41,6 +41,7 @@ type FileWoz struct {
 	overlay *overlay
 
 	missingTrackLogged bool
+	notStoredWarned    bool
 }
 
 type disketteTrackWoz struct {
@@ -210,11 +211,16 @@ func (f *FileWoz) PrepareWrite(filename string, writeable bool, overlayFilename 
 	return nil
 }
 
-// IsWriteProtected is what the drive tells the software: whether the diskette
-// has its write protect tab on, or there is nowhere to keep the changes. The bits
-// written with the tab on are discarded.
+// IsWriteProtected returns whether the diskette has its write protect tab on.
+// The bits written to it are discarded.
 func (f *FileWoz) IsWriteProtected() bool {
-	return f.writeProtected || !f.supportsWrite
+	return f.writeProtected
+}
+
+// StoresChanges returns whether what is written goes to the image or to an
+// overlay. If not, it is kept in memory unless the diskette is write protected.
+func (f *FileWoz) StoresChanges() bool {
+	return f.supportsWrite
 }
 
 // SaveDirtyTrack saves the track written, to the overlay or to the file. It is
@@ -225,6 +231,10 @@ func (f *FileWoz) SaveDirtyTrack() {
 	}
 	f.hasDirtyTrack = false
 	if !f.supportsWrite {
+		if !f.notStoredWarned {
+			warnNotStored(f.filename)
+			f.notStoredWarned = true
+		}
 		return
 	}
 
