@@ -36,9 +36,15 @@ func (d *disketteNibTimed) Read(quarterTrack int, cycle uint64) uint8 {
 	return value
 }
 
-func (d *disketteNibTimed) Write(quarterTrack int, value uint8, _ uint64) {
-	panic("Write not implemented on time based disk implementation")
+func (d *disketteNibTimed) Write(_ int, _ uint8, _ uint64) {
+	// Read only
 }
+
+func (d *disketteNibTimed) IsWriteProtected() bool {
+	return true
+}
+
+func (d *disketteNibTimed) Commit() {}
 
 func (d *disketteNibTimed) Is13Sectors() bool {
 	// It may be 13 sectors but we don't know

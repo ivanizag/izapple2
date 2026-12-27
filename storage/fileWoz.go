@@ -70,6 +70,7 @@ const (
 	wozFirstChunkPos      = 12
 	wozChunkHeaderLen     = 8
 	wozMaxTrack           = 160
+	wozNoTrack            = 0xff
 	woz1TrackDataSize     = 6656
 	woz1TrackFooterOffset = 6646
 	woz2TrackBlockSize    = 512
@@ -88,9 +89,12 @@ func (f *FileWoz) GetNextBitAndPosition(position uint32, positionMax uint32, qua
 
 	position++
 	position %= positionMax
+	if quarterTrack >= len(f.trackMap) {
+		return false, position, positionMax
+	}
 
 	trackIndex := f.trackMap[quarterTrack]
-	if trackIndex == 0xff {
+	if trackIndex == wozNoTrack {
 		// No track defined
 		// TODO: return random value
 		return false, position, positionMax
@@ -99,7 +103,7 @@ func (f *FileWoz) GetNextBitAndPosition(position uint32, positionMax uint32, qua
 
 	if trackWoz.bitCount != positionMax {
 		// Adjust position as tracks have different length
-		position = position * trackWoz.bitCount / positionMax
+		position = uint32(uint64(position) * uint64(trackWoz.bitCount) / uint64(positionMax))
 		positionMax = trackWoz.bitCount
 	}
 
@@ -111,7 +115,7 @@ func (f *FileWoz) SetBit(value bool, position uint32, positionMax uint32, quarte
 	// The position is not moved, GetNextBitAndPosition() would have been called previously.
 
 	trackIndex := f.trackMap[quarterTrack]
-	if trackIndex == 0xff {
+	if trackIndex == wozNoTrack {
 		// No track defined. Nothing is saved
 		return
 	}
@@ -123,29 +127,19 @@ func (f *FileWoz) SetBit(value bool, position uint32, positionMax uint32, quarte
 	} else {
 		trackWoz.data[position/8] &= ^mask
 	}
-
-	fmt.Printf("Saving %v at %v\n", value, position)
 }
 
 func isFileWoz(data []uint8) bool {
-	header := data[:len(headerWoz2)]
-	if bytes.Equal(headerWoz1, header) {
-		return true
-	}
-	if bytes.Equal(headerWoz2, header) {
-		return true
-	}
-	return false
+	return bytes.HasPrefix(data, headerWoz1) || bytes.HasPrefix(data, headerWoz2)
 }
 
 func NewFileWoz(data []uint8) (*FileWoz, error) {
 	var f FileWoz
 
 	// Verify header. Note, the CRC is not verified
-	header := data[:len(headerWoz2)]
-	if bytes.Equal(headerWoz1, header) {
+	if bytes.HasPrefix(data, headerWoz1) {
 		f.version = 1
-	} else if bytes.Equal(headerWoz2, header) {
+	} else if bytes.HasPrefix(data, headerWoz2) {
 		f.version = 2
 	} else {
 		return nil, errors.New("invalid WOZ header")
@@ -160,7 +154,7 @@ func NewFileWoz(data []uint8) (*FileWoz, error) {
 
 		i += wozChunkHeaderLen
 		iNext := i + int(chunkHeader.Size)
-		if i == iNext || iNext > len(data) {
+		if iNext <= i || iNext > len(data) {
 			return nil, errors.New("invalid chunk in WOZ file")
 		}
 
@@ -203,7 +197,10 @@ func NewFileWoz(data []uint8) (*FileWoz, error) {
 	if !ok {
 		return nil, errors.New("chunk TMAP missing from WOZ file")
 	}
-	f.trackMap = trackMap
+	if len(trackMap) < wozMaxTrack {
+		return nil, errors.New("the TMAP chunk of the WOZ file is too short")
+	}
+	f.trackMap = bytes.Clone(trackMap[:wozMaxTrack])
 
 	// Read the TRKS chunk
 	tracksData, ok := chunks["TRKS"]
@@ -213,9 +210,12 @@ func NewFileWoz(data []uint8) (*FileWoz, error) {
 	if f.version == 1 {
 		i := 0
 		track := 0
-		for i+woz1TrackDataSize <= len(tracksData) {
+		for i+woz1TrackDataSize <= len(tracksData) && track < wozMaxTrack {
 			var trackFooter woz1TrackFooter
 			binary.Read(bytes.NewReader(tracksData[i+woz1TrackFooterOffset:]), binary.LittleEndian, &trackFooter)
+			if trackFooter.BytesUsed > woz1TrackFooterOffset {
+				return nil, fmt.Errorf("the track %v of the WOZ file is too long", track)
+			}
 			f.tracks[track].bitCount = uint32(trackFooter.BitCount)
 			f.tracks[track].data = tracksData[i : i+int(trackFooter.BytesUsed)]
 			i += woz1TrackDataSize
@@ -232,11 +232,30 @@ func NewFileWoz(data []uint8) (*FileWoz, error) {
 				dataPos := woz2TrackBlockSize*(int(trackHeader.StartingBlock)-woz2FirstTrackBlock) + woz2TrackBitsOffset
 				dataSize := woz2TrackBlockSize * int(trackHeader.BlockCount)
 				// fmt.Printf("@%v %v:%v (%v) of %v\n", trackHeader.StartingBlock, dataPos, dataPos+dataSize, dataSize, len(tracksData))
+				if dataPos < 0 || dataPos+dataSize > len(tracksData) {
+					return nil, fmt.Errorf("the track %v is outside of the WOZ file", i)
+				}
 				f.tracks[i].data = tracksData[dataPos : dataPos+dataSize]
 			}
 		}
 	} else {
 		return nil, errors.New("woz version not supported")
+	}
+
+	// All the tracks used have to be there
+	for i, trackIndex := range f.trackMap {
+		if trackIndex == wozNoTrack {
+			continue
+		}
+		if int(trackIndex) >= wozMaxTrack {
+			return nil, fmt.Errorf("the WOZ file has the invalid track %v", trackIndex)
+		}
+		track := &f.tracks[trackIndex]
+		if track.bitCount == 0 {
+			f.trackMap[i] = wozNoTrack
+		} else if int(track.bitCount) > len(track.data)*8 {
+			return nil, fmt.Errorf("the track %v of the WOZ file is incomplete", trackIndex)
+		}
 	}
 
 	return &f, nil

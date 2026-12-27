@@ -22,7 +22,7 @@ func (d *disketteNibWritable) PowerOn(cycle uint64) {
 }
 func (d *disketteNibWritable) PowerOff(_ uint64) {
 	d.powered = false
-	d.commit()
+	d.Commit()
 }
 
 func (d *disketteNibWritable) Read(quarterTrack int, cycle uint64) uint8 {
@@ -45,19 +45,28 @@ func (d *disketteNibWritable) Write(quarterTrack int, value uint8, _ uint64) {
 	track := quarterTrack / 4
 
 	if d.hasDirtyTrack && track != d.dirtyTrack {
-		d.commit()
+		d.Commit()
 	}
 
 	d.shifting = false
-	d.nib.track[track][d.position] = value
+	if !d.IsWriteProtected() {
+		d.nib.track[track][d.position] = value
+		d.hasDirtyTrack = true
+		d.dirtyTrack = track
+	}
 	if d.powered { // the position can't change if the drive is off
 		d.position = (d.position + 1) % nibBytesPerTrack
 	}
-	d.hasDirtyTrack = true
-	d.dirtyTrack = track
 }
 
-func (d *disketteNibWritable) commit() {
+// IsWriteProtected is true when the changes can't go back to the image and
+// there is no overlay for them
+func (d *disketteNibWritable) IsWriteProtected() bool {
+	return !d.nib.supportsWrite
+}
+
+// Commit stores the track being written
+func (d *disketteNibWritable) Commit() {
 	if d.hasDirtyTrack {
 		d.nib.saveTrack(d.dirtyTrack)
 		d.hasDirtyTrack = false

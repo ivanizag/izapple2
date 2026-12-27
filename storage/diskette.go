@@ -11,6 +11,13 @@ type Diskette interface {
 	Read(quarterTrack int, cycle uint64) uint8
 	Write(quarterTrack int, value uint8, cycle uint64)
 	Is13Sectors() bool
+
+	// IsWriteProtected is what the drive tells the software: true when there
+	// is nowhere to keep what is written
+	IsWriteProtected() bool
+
+	// Commit stores what has been written and is still only in memory
+	Commit()
 }
 
 // IsDiskette returns true if the files looks like a 5 1/4 diskette
