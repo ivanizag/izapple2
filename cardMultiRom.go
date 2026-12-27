@@ -1,5 +1,7 @@
 package izapple2
 
+import "fmt"
+
 /*
 	MultiROM card for Apple II
 
@@ -40,11 +42,11 @@ func newMultiRomCardBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			var c MultiRomCard
 			var err error
-			c.basicBank, err = paramsGetInt(params, "basic")
+			c.basicBank, err = paramsGetIntInRange(params, "basic", 0, 1)
 			if err != nil {
 				return nil, err
 			}
-			c.f8Bank, err = paramsGetInt(params, "bank")
+			c.f8Bank, err = paramsGetIntInRange(params, "bank", 2, 7)
 			if err != nil {
 				return nil, err
 			}
@@ -53,6 +55,10 @@ func newMultiRomCardBuilder() *cardBuilder {
 			data, _, err := LoadResource(romFile)
 			if err != nil {
 				return nil, err
+			}
+
+			if len(data) != 0x8000 {
+				return nil, fmt.Errorf("the ROM of the MultiROM card must be 32 KB, %s is %v bytes", romFile, len(data))
 			}
 
 			c.rom = data

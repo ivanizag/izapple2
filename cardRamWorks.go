@@ -16,10 +16,16 @@ Diagnostics disks:
 It's is like the extra 64kb on an Apple IIe 80col 64kb card, but with up to 256 banks
 */
 
+// ramWorksMaxSize is what can be selected with a bank of 8 bits, in KB
+const ramWorksMaxSize = 256 * 64
+
 func setupRAMWorksCard(a *Apple2, sizeArg string) error {
 	size, err := strconv.Atoi(sizeArg)
 	if err != nil {
 		return fmt.Errorf("invalid RamWorks card RAM size: %s", sizeArg)
+	}
+	if size <= 0 || size > ramWorksMaxSize {
+		return fmt.Errorf("the Ramworks size must be from 64 to %v, %v is not", ramWorksMaxSize, size)
 	}
 	if size%64 != 0 {
 		return fmt.Errorf("the Ramworks size must be a multiple of 64, %v is not", size)
