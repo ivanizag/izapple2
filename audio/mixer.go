@@ -110,10 +110,16 @@ type Mixer struct {
 // NewMixer creates a Mixer for a CPU running at clockMhz
 func NewMixer(clockMhz float64) *Mixer {
 	var m Mixer
+	m.SetClock(clockMhz)
+	return &m
+}
+
+// SetClock adapts the mixer to a new speed of the CPU. It must not be called at
+// the same time as ReadSamples.
+func (m *Mixer) SetClock(clockMhz float64) {
 	m.cyclesPerSample = 1000 * clockMhz * 1000 / SampleRate
 	m.targetLatencyCycles = 1000 * clockMhz * targetLatencyMs
 	m.maxLatencyCycles = 1000 * clockMhz * maxLatencyMs
-	return &m
 }
 
 // NewSource adds a sound source to the mix. All the sources must be

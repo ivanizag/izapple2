@@ -1,5 +1,7 @@
 package izapple2
 
+import "strconv"
+
 /*
 RAM card with 128Kb. It's like 8 language cards.
 
@@ -23,6 +25,20 @@ func newCardSaturnBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			return &CardSaturn{}, nil
 		},
+	}
+}
+
+// GetInfo returns the state of the RAM of the card
+func (c *CardSaturn) GetInfo() map[string]string {
+	bank := "1"
+	if c.altBank {
+		bank = "2"
+	}
+	return map[string]string{
+		"read":  strconv.FormatBool(c.readState),
+		"write": strconv.FormatBool(c.writeState == lcWriteEnabled),
+		"bank":  bank,
+		"block": strconv.Itoa(int(c.activeBlock)),
 	}
 }
 

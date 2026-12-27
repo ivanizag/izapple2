@@ -35,6 +35,7 @@ type Apple2 struct {
 	isFourColors    bool // An Apple II without the 6 color mod
 	usesMouse       bool
 	commands        commandQueue
+	cpuMemory       iz6502.Memory // What the processor reads, the mmu or something before it
 
 	dmaActive bool
 	dmaSlot   int
@@ -195,6 +196,18 @@ func (a *Apple2) IsIIc80ColumnSwitchUp() bool {
 
 func (a *Apple2) GetCgPageInfo() (int, int) {
 	return a.cg.getPage(), a.cg.getPages()
+}
+
+// SetCgPage selects a page of the character generator
+func (a *Apple2) SetCgPage(page int) {
+	if page >= 0 {
+		a.cg.setPage(page)
+	}
+}
+
+// IsFullSpeed returns true when the machine runs as fast as the host allows
+func (a *Apple2) IsFullSpeed() bool {
+	return a.cycleDurationNs == 0
 }
 
 func (a *Apple2) RequestFastMode() {

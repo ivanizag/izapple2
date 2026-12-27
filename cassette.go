@@ -3,6 +3,7 @@ package izapple2
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ivanizag/izapple2/storage"
 )
@@ -38,6 +39,7 @@ const cassetteAutoPauseCycles = 5_000_000
 
 type cassette struct {
 	a           *Apple2
+	name        string
 	transitions []uint64 // Cycles from the tape start with a zero crossing
 	cursor      int
 	playing     bool
@@ -53,54 +55,16 @@ func newCassette(a *Apple2, data []uint8) (*cassette, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newCassetteFromTransitions(a, transitions), nil
+}
 
+func newCassetteFromTransitions(a *Apple2, transitions []uint64) *cassette {
 	var c cassette
 	c.a = a
 	c.transitions = transitions
 
 	a.registerTicker(&c)
-	return &c, nil
-}
-
-// insert replaces the tape with another one, stopped at its start
-func (c *cassette) insert(transitions []uint64) {
-	if c.playing {
-		c.playing = false
-		c.a.ReleaseFastMode()
-	}
-	c.transitions = transitions
-	c.cursor = 0
-	c.position = 0
-}
-
-/*
-LoadTape puts a tape in the cassette recorder, a WAV recording from a file,
-an URL or inside a zip, as with -tape. It replaces the tape there was,
-and starts at its beginning. The Apple IIc has no cassette input.
-*/
-func (a *Apple2) LoadTape(path string) error {
-	if a.isApple2c {
-		return errors.New("the Apple IIc has no cassette input")
-	}
-	data, _, err := LoadResource(path)
-	if err != nil {
-		return err
-	}
-	if a.io.cassette == nil {
-		c, err := newCassette(a, data)
-		if err != nil {
-			return fmt.Errorf("could not load the tape %s: %w", path, err)
-		}
-		a.io.setCassette(c)
-		return nil
-	}
-
-	transitions, err := storage.MakeTape(data, CPUClockMhz*1_000_000)
-	if err != nil {
-		return fmt.Errorf("could not load the tape %s: %w", path, err)
-	}
-	a.io.cassette.insert(transitions)
-	return nil
+	return &c
 }
 
 // read returns the comparator output on bit 7 for a read of $C060
@@ -153,4 +117,97 @@ func (c *cassette) pause(cycle uint64) {
 	}
 	c.playing = false
 	c.a.ReleaseFastMode()
+}
+
+// TapeInfo describes the tape on the cassette input
+type TapeInfo struct {
+	Name     string  // File with the recording, empty when there is no tape
+	Position float64 // In seconds
+	Duration float64 // In seconds
+	Playing  bool
+}
+
+// LoadTape puts a WAV recording of a tape on the cassette input, replacing the
+// one already there. It is a file, an URL or inside a zip, as with -tape, and
+// starts at its beginning. The Apple IIc has no cassette input. To be called only
+// from the emulation goroutine once the machine is running, as the rest of the
+// functions of the tape.
+func (a *Apple2) LoadTape(filename string) error {
+	insert, err := a.PrepareTape(filename)
+	if err != nil {
+		return err
+	}
+	insert()
+	return nil
+}
+
+// PrepareTape loads a WAV recording of a tape and returns the function to put it
+// on the cassette input. PrepareTape can be called on any goroutine, to not stop
+// the emulation while the file is loaded, and the function only on the
+// emulation one.
+func (a *Apple2) PrepareTape(filename string) (insert func(), err error) {
+	if a.isApple2c {
+		return nil, errors.New("the Apple IIc has no cassette input")
+	}
+	data, _, err := LoadResource(filename)
+	if err != nil {
+		return nil, err
+	}
+	transitions, err := storage.MakeTape(data, CPUClockMhz*1_000_000)
+	if err != nil {
+		return nil, fmt.Errorf("could not load the tape %s: %w", filename, err)
+	}
+
+	return func() {
+		a.EjectTape()
+		c := newCassetteFromTransitions(a, transitions)
+		c.name = filename
+		a.io.setCassette(c)
+	}, nil
+}
+
+// EjectTape removes the tape from the cassette input
+func (a *Apple2) EjectTape() {
+	c := a.io.cassette
+	if c == nil {
+		return
+	}
+
+	a.RewindTape()
+	a.io.setCassette(nil)
+	a.tickers = slices.DeleteFunc(a.tickers, func(t ticker) bool {
+		return t == ticker(c)
+	})
+}
+
+// RewindTape moves the tape back to the start
+func (a *Apple2) RewindTape() {
+	c := a.io.cassette
+	if c == nil {
+		return
+	}
+
+	if c.playing {
+		c.pause(a.GetCycles())
+	}
+	c.cursor = 0
+	c.position = 0
+}
+
+// GetTapeInfo returns the tape on the cassette input and how it is going
+func (a *Apple2) GetTapeInfo() TapeInfo {
+	c := a.io.cassette
+	if c == nil {
+		return TapeInfo{}
+	}
+
+	const cyclesPerSecond = CPUClockMhz * 1_000_000
+	info := TapeInfo{Name: c.name, Playing: c.playing}
+	if len(c.transitions) > 0 {
+		info.Duration = float64(c.transitions[len(c.transitions)-1]) / cyclesPerSecond
+	}
+	if c.cursor > 0 {
+		info.Position = float64(c.transitions[c.cursor-1]) / cyclesPerSecond
+	}
+	return info
 }
