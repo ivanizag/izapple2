@@ -128,18 +128,34 @@ func (u *ui) insert(drive int, path string) {
 	info := s.drives[drive]
 	u.showMessage(fmt.Sprintf("Loading %s in %s...", mediaTitle(path), info.Label))
 
-	m.do(func() {
-		err := m.a.LoadDisk(drive, path)
-		fyne.Do(func() {
-			if err != nil {
-				u.insertFailed(path, err)
-				return
-			}
-			setSlotParam(m.settings, info.Slot, fmt.Sprintf("disk%v", info.Drive), path)
-			u.mediaUsed(path)
-			u.showMessage(fmt.Sprintf("%s is in %s", mediaTitle(path), info.Label))
+	done := func(err error) {
+		if err != nil {
+			u.showMessage("")
+			u.insertFailed(path, err)
+			return
+		}
+		setSlotParam(m.settings, info.Slot, fmt.Sprintf("disk%v", info.Drive), path)
+		u.mediaUsed(path)
+		u.showMessage(fmt.Sprintf("%s is in %s", mediaTitle(path), info.Label))
+	}
+	load := func() {
+		insert, err := m.a.PrepareDisk(drive, path)
+		if err != nil {
+			fyne.Do(func() { done(err) })
+			return
+		}
+		m.do(func() {
+			err := insert()
+			fyne.Do(func() { done(err) })
 		})
-	})
+	}
+	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
+		// The machine and the window go on while the network answers
+		u.showMessage("Loading " + mediaTitle(path) + "...")
+		go load()
+	} else {
+		load()
+	}
 }
 
 // insertFailed offers to boot the file. The hard disks can't go in a diskette
@@ -190,18 +206,22 @@ func (u *ui) loadTape(path string) {
 	if m == nil {
 		return
 	}
-	m.do(func() {
-		err := m.a.LoadTape(path)
-		fyne.Do(func() {
-			if err != nil {
-				u.showError("The tape can't be loaded", err)
-				return
-			}
-			m.settings["tape"] = path
-			u.mediaUsed(path)
-			u.showMessage("Tape ready. Type LOAD, the tape plays by itself")
+	go func() {
+		// The machine goes on while the file is loaded
+		insert, err := m.a.PrepareTape(path)
+		if err != nil {
+			fyne.Do(func() { u.showError("The tape can't be loaded", err) })
+			return
+		}
+		m.do(func() {
+			insert()
+			fyne.Do(func() {
+				m.settings["tape"] = path
+				u.mediaUsed(path)
+				u.showMessage("Tape ready. Type LOAD, the tape plays by itself")
+			})
 		})
-	})
+	}()
 }
 
 func (u *ui) tapeDialog() {

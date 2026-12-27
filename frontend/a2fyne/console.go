@@ -252,6 +252,8 @@ func repeatOnMainThread(period time.Duration, f func()) (stop func()) {
 	return sync.OnceFunc(func() { close(done) })
 }
 
+var printerWindow fyne.Window
+
 // showPrinter shows what the machine has printed
 func (u *ui) showPrinter() {
 	filename := u.printerFile()
@@ -262,8 +264,14 @@ func (u *ui) showPrinter() {
 		return
 	}
 
+	if printerWindow != nil {
+		printerWindow.RequestFocus()
+		return
+	}
 	win := u.app.NewWindow("Printer - " + appName)
+	printerWindow = win
 	paper := widget.NewTextGrid()
+	scroll := container.NewScroll(paper) // The grid can't be scrolled before it is on a window
 	size := int64(-1)
 	refresh := func() {
 		info, err := os.Stat(filename)
@@ -272,7 +280,7 @@ func (u *ui) showPrinter() {
 		}
 		size = info.Size()
 		paper.SetText(readPrinted(filename))
-		paper.ScrollToBottom()
+		scroll.ScrollToBottom()
 	}
 	refresh()
 
@@ -280,10 +288,15 @@ func (u *ui) showPrinter() {
 		container.NewBorder(nil, nil, nil, widget.NewButtonWithIcon("Copy", theme.ContentCopyIcon(), func() {
 			u.app.Clipboard().SetContent(paper.Text())
 		}), newCaption(filename)),
-		nil, nil, nil, paper))
+		nil, nil, nil, scroll))
 	win.Resize(fyne.NewSize(720, 560))
-	win.SetOnClosed(repeat(time.Second, refresh))
+	stop := repeat(time.Second, refresh)
+	win.SetOnClosed(func() {
+		stop()
+		printerWindow = nil
+	})
 	win.Show()
+	scroll.ScrollToBottom()
 }
 
 // readPrinted returns the end of the output of the printer, as text

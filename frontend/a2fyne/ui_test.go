@@ -423,3 +423,27 @@ func TestPrintedText(t *testing.T) {
 		t.Errorf("The text is %q", text)
 	}
 }
+
+func TestPrinterWindow(t *testing.T) {
+	u := newTestUI(t)
+	startTestMachine(t, u, "2plus", "]")
+	filename := filepath.Join(t.TempDir(), "printer.out")
+	if err := os.WriteFile(filename, []byte(strings.Repeat("HELLO\r\n", 200)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	u.machine.settings["s1"] = "parallel,file=\"" + filename + "\""
+
+	u.showPrinter()
+	if printerWindow == nil {
+		t.Fatal("the window is not shown")
+	}
+	first := printerWindow
+	u.showPrinter()
+	if printerWindow != first {
+		t.Error("there are two printer windows")
+	}
+	first.Close()
+	if printerWindow != nil {
+		t.Error("the window can't be opened again")
+	}
+}

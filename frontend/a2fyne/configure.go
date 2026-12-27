@@ -535,7 +535,8 @@ func (c *configurator) buildSlotForm() {
 
 	options := []infoRow{{izapple2.EmptySlot, "Empty"}}
 	for _, other := range c.cards {
-		if !other.RequiresIIe || c.settings["board"] == "2e" || other.ID == id {
+		fits := (!other.RequiresIIe || c.settings["board"] == "2e") && (other.OnlySlot == 0 || other.OnlySlot == c.slot)
+		if fits || other.ID == id {
 			options = append(options, infoRow{other.ID, other.Name})
 		}
 	}
