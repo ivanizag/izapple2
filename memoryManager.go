@@ -275,6 +275,51 @@ func (mmu *memoryManager) PeekCode(address uint16) uint8 {
 	return value
 }
 
+// memoryInspector is implemented by the memory handlers that change when they
+// are read, to be able to look at them
+type memoryInspector interface {
+	inspect(uint16) uint8
+}
+
+// inspectMemory returns what a memory handler has, without changing it
+func inspectMemory(mh memoryHandler, address uint16) uint8 {
+	if mh == nil {
+		return uint8(address)
+	}
+	if inspector, ok := mh.(memoryInspector); ok {
+		return inspector.inspect(address)
+	}
+	return mh.peek(address)
+}
+
+// inspect returns the data on an address as the processor would see it, leaving
+// the machine as it was. Not for the soft switches, they are not memory.
+func (mmu *memoryManager) inspect(address uint16) uint8 {
+	if address > addressLimitMainRAM && address <= addressLimitIO {
+		return 0
+	}
+
+	// Reading the slots area selects the owner of the expansion ROM
+	activeSlot, intC8ROMActive := mmu.activeSlot, mmu.intC8ROMActive
+	mh := mmu.accessRead(address)
+	mmu.activeSlot, mmu.intC8ROMActive = activeSlot, intC8ROMActive
+	return inspectMemory(mh, address)
+}
+
+// memoryView is the memory for the disassembler, that only looks at it
+type memoryView struct {
+	mmu *memoryManager
+}
+
+// Peek returns the data on the given address
+func (v memoryView) Peek(address uint16) uint8 { return v.mmu.inspect(address) }
+
+// PeekCode returns the data on the given address
+func (v memoryView) PeekCode(address uint16) uint8 { return v.mmu.inspect(address) }
+
+// Poke does nothing
+func (v memoryView) Poke(uint16, uint8) {}
+
 func (mmu *memoryManager) pokeRange(address uint16, data []uint8) {
 	for i := range data {
 		mmu.Poke(address+uint16(i), data[i])

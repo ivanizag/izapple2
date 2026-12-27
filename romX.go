@@ -92,7 +92,7 @@ func newRomX(a *Apple2) (*romX, error) {
 	}
 
 	// Intercept all memory accesses
-	a.cpu.SetMemory(&rx)
+	a.setProcessorMemory(&rx)
 	return &rx, nil
 }
 

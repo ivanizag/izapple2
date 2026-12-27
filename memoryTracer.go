@@ -30,6 +30,10 @@ func (m *memoryTracer) peek(address uint16) uint8 {
 	return value
 }
 
+func (m *memoryTracer) inspect(address uint16) uint8 {
+	return inspectMemory(m.memory, address)
+}
+
 func (m *memoryTracer) poke(address uint16, value uint8) {
 	fmt.Printf("Memory %s: poke($%04X, $%02X)\n", m.name, address, value)
 	m.memory.poke(address, value)

@@ -50,6 +50,10 @@ type commandLoadTape struct {
 	path string
 }
 
+type commandFunction struct {
+	function func()
+}
+
 func (c *commandSimple) getId() int {
 	return c.id
 }
@@ -59,6 +63,10 @@ func (c *commandLoadDisk) getId() int {
 }
 
 func (c *commandLoadTape) getId() int {
+	return CommandComplex
+}
+
+func (c *commandFunction) getId() int {
 	return CommandComplex
 }
 
@@ -116,6 +124,14 @@ func (a *Apple2) SendLoadTape(path string) {
 	a.queueCommand(&commandLoadTape{path: path})
 }
 
+// SendFunction enqueues a function to be executed by the emulator thread,
+// between instructions, also while the machine is paused. It is the way to use
+// from other threads the methods that must be called from the one that runs the
+// emulation. It does not wait for the function to be executed.
+func (a *Apple2) SendFunction(function func()) {
+	a.queueCommand(&commandFunction{function})
+}
+
 func (a *Apple2) executeCommand(command command) {
 	switch command.getId() {
 	case CommandToggleSpeed:
@@ -151,6 +167,8 @@ func (a *Apple2) executeCommand(command command) {
 		}
 	case CommandComplex:
 		switch t := command.(type) {
+		case *commandFunction:
+			t.function()
 		case *commandLoadDisk:
 			err := a.changeDisk(t.drive, t.path)
 			if err != nil {

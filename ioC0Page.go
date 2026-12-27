@@ -19,6 +19,8 @@ type ioC0Page struct {
 	apple2             *Apple2
 	traceMask          uint16 // A bit for each 16 softswitches
 	panicMask          uint16 // A bit for each 16 softswitches
+	traceSlotsMask     uint16 // The bits of traceMask set by the cards
+	panicSlotsMask     uint16 // The bits of panicMask set by the cards
 	traceRegistrations bool
 }
 
@@ -54,16 +56,18 @@ func (p *ioC0Page) setTrace(trace bool) {
 	if trace {
 		p.traceMask = 0xffff
 	} else {
-		p.traceMask = 0x0000
+		p.traceMask = p.traceSlotsMask
 	}
 }
 
 func (p *ioC0Page) traceSlot(slot int) {
-	p.traceMask |= 1 << (8 + slot)
+	p.traceSlotsMask |= 1 << (8 + slot)
+	p.traceMask |= p.traceSlotsMask
 }
 
 func (p *ioC0Page) panicNotImplementedSlot(slot int) {
-	p.panicMask |= 1 << (8 + slot)
+	p.panicSlotsMask |= 1 << (8 + slot)
+	p.panicMask |= p.panicSlotsMask
 }
 
 func (p *ioC0Page) setTraceRegistrations(traceRegistrations bool) {
@@ -74,7 +78,7 @@ func (p *ioC0Page) setPanicNotImplemented(value bool) {
 	if value {
 		p.panicMask = 0xffff
 	} else {
-		p.panicMask = 0x0000
+		p.panicMask = p.panicSlotsMask
 	}
 }
 

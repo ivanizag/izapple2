@@ -134,7 +134,10 @@ func (c *CardDisk2Sequencer) GetInfo() map[string]string {
 	} else {
 		info["rom"] = "16 sector"
 	}
-	// TODO: add drives info
+	for i := range c.drive {
+		info[fmt.Sprintf("D%v name", i+1)] = c.drive[i].name.get()
+		info[fmt.Sprintf("D%v track", i+1)] = fmt.Sprintf("%.2f", float64(c.drive[i].currentQuarterTrack)/4)
+	}
 	return info
 }
 
@@ -177,7 +180,9 @@ func (c *CardDisk2Sequencer) setTrackTracer(tt trackTracer) {
 func (c *CardDisk2Sequencer) assign(a *Apple2, slot int) {
 	for i := range c.drive {
 		c.drive[i].random = a.random
-		a.registerRemovableMediaDrive(&c.drive[i], fmt.Sprintf("S%vD%v", slot, i+1))
+		a.registerRemovableMediaDrive(&c.drive[i], slot, i+1, func() (bool, float64) {
+			return c.drive[i].enabled && c.isMotorOn(), float64(c.drive[i].currentQuarterTrack) / 4
+		})
 	}
 
 	c.addCardSoftSwitches(func(address uint8, data uint8, write bool) uint8 {
@@ -219,6 +224,12 @@ func (c *CardDisk2Sequencer) assign(a *Apple2, slot int) {
 
 	a.registerTicker(c)
 	c.cardBase.assign(a, slot)
+}
+
+// isMotorOn returns whether the motor is on now. The state of the card is only
+// updated when the software uses it, and the motor stops by itself.
+func (c *CardDisk2Sequencer) isMotorOn() bool {
+	return c.q[4] || c.a.GetCycles()<<1 < c.lastCycle+c.motorDelay
 }
 
 // catchUp runs the state machine for the cycles before the current one

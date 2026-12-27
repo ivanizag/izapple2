@@ -98,6 +98,8 @@ func configure(configuration *configuration) (*Apple2, error) {
 		return nil, fmt.Errorf("cpu %s not supported, must be '6502' or '65c02'", cpu)
 	}
 
+	a.cpuMemory = a.mmu
+
 	err = a.loadRom(configuration.get(confRom))
 	if err != nil {
 		return nil, err
@@ -112,7 +114,7 @@ func configure(configuration *configuration) (*Apple2, error) {
 		return nil, err
 	}
 
-	err = a.setClockSpeed(configuration.get(confSpeed))
+	err = a.SetClockSpeed(configuration.get(confSpeed))
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +170,7 @@ func configure(configuration *configuration) (*Apple2, error) {
 
 	tape := configuration.get(confTape)
 	if tape != "" && tape != "none" {
-		err := a.LoadTape(tape)
+		err = a.LoadTape(tape)
 		if err != nil {
 			return nil, err
 		}
@@ -204,7 +206,10 @@ const (
 	maxClockMhz = 100_000
 )
 
-func (a *Apple2) setClockSpeed(speed string) error {
+// SetClockSpeed changes the speed of the machine. It can be 'ntsc', 'pal',
+// 'full' or the speed in MHz. To be called only from the emulation goroutine
+// once the machine is running.
+func (a *Apple2) SetClockSpeed(speed string) error {
 	if speed == "full" {
 		a.cycleDurationNs = 0
 	} else if speed == "ntsc" {
@@ -228,6 +233,12 @@ func (a *Apple2) setProfiling(value bool) {
 // SetForceCaps allows the caps state to be toggled at runtime
 func (a *Apple2) SetForceCaps(value bool) {
 	a.forceCaps = value
+}
+
+// setProcessorMemory places something between the processor and the memory
+func (a *Apple2) setProcessorMemory(memory iz6502.Memory) {
+	a.cpuMemory = memory
+	a.cpu.SetMemory(memory)
 }
 
 func (a *Apple2) loadRom(filename string) error {
