@@ -29,7 +29,7 @@ type Apple2 struct {
 	hasLowerCase    bool
 	isFourColors    bool // An Apple II without the 6 color mod
 	usesMouse       bool
-	commandChannel  chan command
+	commands        commandQueue
 
 	dmaActive bool
 	dmaSlot   int
@@ -186,8 +186,7 @@ func (a *Apple2) InsertDiskette(unit int, diskette storage.Diskette, name string
 	// Type assert to access the diskette field
 	switch d := a.removableMediaDrives[unit].drive.(type) {
 	case *cardDisk2Drive:
-		d.name.set(name)
-		d.diskette = diskette
+		d.setDiskette(diskette, name)
 		return nil
 	default:
 		// For other drive types (like sequencer), fall back to path-based loading

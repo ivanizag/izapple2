@@ -1,5 +1,7 @@
 package izapple2
 
+import "fmt"
+
 /*
 	Brain board II card for Apple II
 
@@ -75,6 +77,12 @@ func newCardBrainBoardIIBuilder() *cardBuilder {
 			}
 
 			c.pages = len(data) / 0x4000
+			if c.forceBank != noForceBank && (c.forceBank < 0 || c.forceBank >= c.pages) {
+				return nil, fmt.Errorf("the ROM %s does not have the bank %v", romFile, c.forceBank)
+			}
+			if c.forceBank == noForceBank && (c.pages < 2 || c.dip2 && c.pages < 4) {
+				return nil, fmt.Errorf("the ROM %s is too small, it has %v banks of 16 KB", romFile, c.pages)
+			}
 			c.rom = data
 			c.romCxxx = &c
 			return &c, nil

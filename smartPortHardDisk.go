@@ -45,7 +45,7 @@ func (d *SmartPortHardDisk) exec(call *smartPortCall) uint8 {
 	switch call.command {
 	case smartPortCommandStatus:
 		address := call.param16(2)
-		result = d.status(address)
+		result = d.status(call.statusCode(), address)
 
 	case smartPortCommandReadBlock:
 		address := call.param16(2)
@@ -111,20 +111,38 @@ func (d *SmartPortHardDisk) writeBlock(block uint32, source uint16) uint8 {
 	return smartPortNoError
 }
 
-func (d *SmartPortHardDisk) status(dest uint16) uint8 {
+func (d *SmartPortHardDisk) status(code uint8, dest uint16) uint8 {
 	if d.trace {
-		fmt.Printf("[SmartPortHardDisk] Status into $%x.\n", dest)
+		fmt.Printf("[SmartPortHardDisk] Status %v into $%x.\n", code, dest)
 	}
 
-	// See http://www.1000bit.it/support/manuali/apple/technotes/smpt/tn.smpt.2.html
-	d.host.a.mmu.Poke(dest+0, 0x01) // One device
-	d.host.a.mmu.Poke(dest+1, 0xff) // No interrupt
-	d.host.a.mmu.Poke(dest+2, 0x00)
-	d.host.a.mmu.Poke(dest+3, 0x00) // Unknown manufacturer
-	d.host.a.mmu.Poke(dest+4, 0x01)
-	d.host.a.mmu.Poke(dest+5, 0x00) // Version 1.0 final
-	d.host.a.mmu.Poke(dest+6, 0x00)
-	d.host.a.mmu.Poke(dest+7, 0x00) // Reserved
+	// See the Apple IIc Technical Reference, chapter 8, STATUS
+	status := smartPortStatusCodeTypeBlock | smartPortStatusCodeTypeWrite |
+		smartPortStatusCodeTypeRead | smartPortStatusCodeTypeOnline
+	if d.disk.IsReadOnly() {
+		status |= smartPortStatusCodeTypeProtected
+	}
+	blocks := d.disk.GetSizeInBlocks()
+	deviceStatus := []uint8{status, uint8(blocks), uint8(blocks >> 8), uint8(blocks >> 16)}
+
+	switch code {
+	case smartPortStatusCodeDevice:
+		d.host.a.mmu.pokeRange(dest, deviceStatus)
+
+	case smartPortStatusCodeDeviceInfo:
+		const name = "IZAPPLE2 DISK"
+		d.host.a.mmu.pokeRange(dest, deviceStatus)
+		d.host.a.mmu.pokeRange(dest+4, []uint8{uint8(len(name))})
+		d.host.a.mmu.pokeRange(dest+5, []uint8(fmt.Sprintf("%-16s", name)))
+		d.host.a.mmu.pokeRange(dest+21, []uint8{
+			0x02,       // Type hard disk
+			0x20,       // Subtype not removable
+			0x00, 0x01, // Firmware version
+		})
+
+	default:
+		return smartPortErrorBadControl
+	}
 
 	return smartPortNoError
 }

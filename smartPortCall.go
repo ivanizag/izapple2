@@ -44,6 +44,7 @@ const (
 const (
 	smartPortNoError             = uint8(0)
 	smartPortBadCommand          = uint8(1)
+	smartPortErrorBadControl     = uint8(0x21)
 	smartPortErrorIO             = uint8(0x27)
 	smartPortErrorNoDevice       = uint8(0x28)
 	smartPortErrorWriteProtected = uint8(0x2b)
@@ -173,6 +174,8 @@ func smartPortErrorMessage(code uint8) string {
 		return "SUCCESS"
 	case smartPortBadCommand:
 		return "BAD_COMMAND"
+	case smartPortErrorBadControl:
+		return "BAD_CONTROL"
 	case smartPortErrorIO:
 		return "ERROR_IO"
 	case smartPortErrorNoDevice:
@@ -180,7 +183,7 @@ func smartPortErrorMessage(code uint8) string {
 	case smartPortErrorWriteProtected:
 		return "WRITE_PROTECT_ERROR"
 	default:
-		return string(code)
+		return fmt.Sprintf("ERROR_%02X", code)
 
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"slices"
+
+	"github.com/ivanizag/izapple2/storage"
 )
 
 const configSuffix = ".cfg"
@@ -162,8 +164,18 @@ func mergeConfigs(base *configuration, addition *configuration) *configuration {
 	return result
 }
 
+// get returns a configuration with the values of its parents. The ones without a
+// parent have the base configuration as their parent.
 func (c *configurationModels) get(name string) (*configuration, error) {
+	return c.getWithParents(name, nil)
+}
+
+func (c *configurationModels) getWithParents(name string, children []string) (*configuration, error) {
 	name = strings.TrimSpace(name)
+	if slices.Contains(children, name) {
+		return nil, fmt.Errorf("the configuration %s is its own parent", name)
+	}
+	children = append(children, name)
 	if name == noModel {
 		name = baseConfiguration
 	}
@@ -190,10 +202,13 @@ func (c *configurationModels) get(name string) (*configuration, error) {
 
 	parentName, hasParent := config.getHas(confParent)
 	if !hasParent {
-		return config, nil
+		if name == baseConfiguration {
+			return config, nil
+		}
+		parentName = baseConfiguration
 	}
 
-	parent, err := c.get(parentName)
+	parent, err := c.getWithParents(parentName, children)
 	if err != nil {
 		return nil, err
 	}
@@ -359,15 +374,11 @@ func processPositionalFilenames(config *configuration, filenames []string) error
 	}
 
 	// Configure diskette slots (s6 and s5)
-	if len(diskettes) == 1 {
-		config.set(confS6, fmt.Sprintf("diskii,disk1=\"%s\"", diskettes[0]))
-	} else if len(diskettes) >= 2 {
-		config.set(confS6, fmt.Sprintf("diskii,disk1=\"%s\",disk2=\"%s\"", diskettes[0], diskettes[1]))
+	if len(diskettes) > 0 {
+		setSlotMedia(config, confS6, "diskii", "disk", 1, diskettes[:min(2, len(diskettes))])
 	}
-	if len(diskettes) == 3 {
-		config.set(confS5, fmt.Sprintf("diskii,disk1=\"%s\"", diskettes[2]))
-	} else if len(diskettes) >= 4 {
-		config.set(confS5, fmt.Sprintf("diskii,disk1=\"%s\",disk2=\"%s\"", diskettes[2], diskettes[3]))
+	if len(diskettes) > 2 {
+		setSlotMedia(config, confS5, "diskii", "disk", 1, diskettes[2:min(4, len(diskettes))])
 	}
 	if len(diskettes) > 4 {
 		return fmt.Errorf("up to 4 diskettes can be loaded, %v found", len(diskettes))
@@ -378,21 +389,59 @@ func processPositionalFilenames(config *configuration, filenames []string) error
 		return fmt.Errorf("up to 8 block devices can be loaded, %v found", len(blockDevices))
 	}
 	if len(blockDevices) > 0 {
-		config.set(confS7, fmt.Sprintf("smartport,image1=\"%s\"", blockDevices[0]))
+		setSlotMedia(config, confS7, "smartport", "image", 1, blockDevices[:1])
 		if len(blockDevices) > 1 {
-			var smartportConfig strings.Builder
-			smartportConfig.WriteString("smartport")
-			for i, filename := range blockDevices {
-				if i == 0 {
-					continue
-				}
-				smartportConfig.WriteString(fmt.Sprintf(",image%v=\"%s\"", i+1, filename))
-			}
-			config.set(confS5, smartportConfig.String())
+			setSlotMedia(config, confS5, "smartport", "image", 2, blockDevices[1:])
 		}
 	}
 
 	return nil
+}
+
+/*
+setSlotMedia puts files in the drives of a card. If the slot has already that
+card, or one that can have the same files, its other parameters are kept: the
+save directory, for example, is there to protect the images.
+*/
+func setSlotMedia(config *configuration, slotKey string, card string, param string, first int, filenames []string) {
+	current := noCardName
+	if value, ok := config.getHas(slotKey); ok {
+		current = value
+	}
+	currentCard, params := ParseSlotConfiguration(current)
+	switch {
+	case currentCard == card:
+	case currentCard == "diskiiseq" && card == "diskii" && !slices.ContainsFunc(filenames, func(filename string) bool {
+		return !isWozResource(filename)
+	}):
+		card = currentCard
+	case currentCard == "prodosblock" && card == "smartport" && len(filenames) == 1:
+		card = currentCard
+	default:
+		params = nil
+	}
+
+	delete(params, "sectors13") // It is about the disk, and it is detected
+	for i := 1; i <= 8; i++ {
+		delete(params, fmt.Sprintf("%s%v", param, i))
+	}
+
+	var slotConfig strings.Builder
+	slotConfig.WriteString(card)
+	for i, filename := range filenames {
+		fmt.Fprintf(&slotConfig, ",%s%v=\"%s\"", param, first+i, filename)
+	}
+	slotConfig.WriteString(strings.TrimPrefix(FormatSlotConfiguration(card, params), card))
+	config.set(slotKey, slotConfig.String())
+}
+
+func isWozResource(filename string) bool {
+	data, _, err := LoadResource(filename)
+	if err != nil {
+		return false
+	}
+	_, err = storage.NewFileWoz(data)
+	return err == nil
 }
 
 // expandSlotConfiguration expands a partial slot configuration into a full one

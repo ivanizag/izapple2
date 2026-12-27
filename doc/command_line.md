@@ -135,6 +135,8 @@ directory instead, and the image is only ever read:
 izapple2 -saveDir ~/.izapple2/saves mygame.dsk
 ```
 
+The directory is created if it does not exist.
+
 The overlay is named after the disk with `.ovl` added, and holds only the parts
 the software wrote, so it is small: a few kilobytes for a diskette, and for a
 32Mb hard disk only the blocks that were saved. Loading the same disk again puts
@@ -159,6 +161,14 @@ izapple2 -saveDir ~/saves -s7 smartport,image1=big.hdv -s6 diskii,disk1=work.dsk
 
 WOZ and NIB diskettes are read only by nature and never write, with or without a
 save directory.
+
+A diskette with nowhere to keep the changes is write protected for the software:
+the WOZ and NIB ones, the files without write permission and, without a save
+directory, the compressed ones, the URLs and the embedded ones. DOS answers `WRITE
+PROTECTED` instead of saving to nowhere.
+
+A disk that can be written can't be in two drives at the same time, as each drive
+would overwrite what the other saves.
 
 ## Simplified Filename Configuration
 

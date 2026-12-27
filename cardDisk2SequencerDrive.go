@@ -12,7 +12,7 @@ type cardDisk2SequencerDrive struct {
 	name                mediaName
 	data                *storage.FileWoz
 	enabled             bool
-	writeProtected      bool
+	writeProtected      bool // Always, the changes to a WOZ image are not stored
 	currentQuarterTrack int
 
 	position    uint32 // Current position on the track
@@ -22,10 +22,14 @@ type cardDisk2SequencerDrive struct {
 }
 
 func (d *cardDisk2SequencerDrive) insertDiskette(filename string) error {
-	data, writeable, err := LoadResource(filename)
+	data, _, err := LoadResource(filename)
 	if err != nil {
 		return err
 	}
+	return d.insertData(filename, data, false)
+}
+
+func (d *cardDisk2SequencerDrive) insertData(filename string, data []uint8, _ bool) error {
 	f, err := storage.NewFileWoz(data)
 	if err != nil {
 		return err
@@ -38,7 +42,7 @@ func (d *cardDisk2SequencerDrive) insertDiskette(filename string) error {
 
 	d.name.set(filename)
 	d.data = f
-	d.writeProtected = !writeable
+	d.writeProtected = true
 
 	return nil
 }
@@ -50,6 +54,14 @@ func (d *cardDisk2SequencerDrive) ejectDiskette() {
 
 func (d *cardDisk2SequencerDrive) getMediaName() string {
 	return d.name.get()
+}
+
+func (d *cardDisk2SequencerDrive) isWriteProtected() bool {
+	return d.writeProtected
+}
+
+func (d *cardDisk2SequencerDrive) flush() {
+	// Nothing is written
 }
 
 func (d *cardDisk2SequencerDrive) enable(enabled bool) {

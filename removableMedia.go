@@ -2,6 +2,7 @@ package izapple2
 
 import (
 	"fmt"
+	"os"
 	"sync/atomic"
 )
 
@@ -80,4 +81,117 @@ func (a *Apple2) GetRemovableMediaDrives() []DriveInfo {
 		}
 	}
 	return drives
+}
+
+// FlushDisks stores on the disks what has been written and is still only in
+// memory. The drives do it when the software turns them off, this is for the
+// machines stopped before that. To be called only from the emulation goroutine.
+func (a *Apple2) FlushDisks() {
+	for _, d := range a.removableMediaDrives {
+		d.drive.flush()
+	}
+}
+
+/*
+PrepareDisk gets a disk ready to be inserted and returns the function to insert
+it. The network is only used on the call to PrepareDisk, that can be done on any
+goroutine to not stop the emulation. The function returned has to be called on
+the emulation one, as LoadDisk.
+*/
+func (a *Apple2) PrepareDisk(unit int, path string) (insert func() error, err error) {
+	if !isHTTPResource(path) {
+		return func() error { return a.changeDisk(unit, path) }, nil
+	}
+
+	data, writeable, err := LoadResource(path)
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		d, err := a.driveFor(unit, path)
+		if err != nil {
+			return err
+		}
+		return d.insertData(path, data, writeable)
+	}, nil
+}
+
+func (a *Apple2) changeDisk(unit int, path string) error {
+	d, err := a.driveFor(unit, path)
+	if err != nil {
+		return err
+	}
+	d.flush() // It could be the same file that is going to be loaded
+	return d.insertDiskette(path)
+}
+
+// driveFor returns the drive to insert a file on, or an error if it can't be
+// there because another drive has it
+func (a *Apple2) driveFor(unit int, path string) (drive, error) {
+	if unit < 0 || unit >= len(a.removableMediaDrives) {
+		return nil, fmt.Errorf("unit %v not defined", unit)
+	}
+	d := a.removableMediaDrives[unit]
+	for _, use := range a.writableMedia() {
+		if use.label != d.label && isSameFile(use.path, path) {
+			return nil, sharedMediaError(path, use.label)
+		}
+	}
+	return d.drive, nil
+}
+
+// mediaUse is a file that a drive writes to
+type mediaUse struct {
+	label string
+	path  string
+}
+
+// writableMedia returns the files the software can write to
+func (a *Apple2) writableMedia() []mediaUse {
+	var uses []mediaUse
+	for _, d := range a.removableMediaDrives {
+		if name := d.drive.getMediaName(); name != "" && !d.drive.isWriteProtected() {
+			uses = append(uses, mediaUse{d.label, name})
+		}
+	}
+	for slot, card := range a.cards {
+		smartPort, ok := card.(*CardSmartPort)
+		if !ok {
+			continue
+		}
+		for i, device := range smartPort.devices {
+			if hd, ok := device.(*SmartPortHardDisk); ok && !hd.disk.IsReadOnly() {
+				uses = append(uses, mediaUse{fmt.Sprintf("S%v unit %v", slot, i+1), hd.filename})
+			}
+		}
+	}
+	return uses
+}
+
+// checkSharedMedia returns an error if two drives write to the same file. Each
+// one would overwrite what the other saves, without knowing.
+func (a *Apple2) checkSharedMedia() error {
+	uses := a.writableMedia()
+	for i, use := range uses {
+		for _, other := range uses[:i] {
+			if isSameFile(use.path, other.path) {
+				return sharedMediaError(use.path, other.label)
+			}
+		}
+	}
+	return nil
+}
+
+func sharedMediaError(path string, label string) error {
+	return fmt.Errorf("%s is already in %s, a disk can't be in two drives at the same time", path, label)
+}
+
+func isSameFile(a string, b string) bool {
+	a, b = normalizeFilename(a), normalizeFilename(b)
+	if a == b {
+		return true
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }

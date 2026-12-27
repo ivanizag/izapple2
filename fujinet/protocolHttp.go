@@ -4,7 +4,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"time"
 )
+
+// httpClient gives up soon, the machine is stopped while it waits
+var httpClient = &http.Client{Timeout: 15 * time.Second}
 
 type protocolHttp struct {
 	method uint8
@@ -27,7 +31,7 @@ func (p *protocolHttp) Close() {
 
 func (p *protocolHttp) ReadAll() ([]uint8, ErrorCode) {
 	if p.method == 12 /*GET*/ {
-		resp, err := http.Get(p.url.String())
+		resp, err := httpClient.Get(p.url.String())
 		if err != nil {
 			return nil, NetworkErrorGeneral
 		}

@@ -1,6 +1,10 @@
 package izapple2
 
-import "fmt"
+import (
+	"fmt"
+	"sync"
+	"sync/atomic"
+)
 
 const (
 	// CommandToggleSpeed toggles cpu speed between full speed and actual Apple II speed
@@ -56,8 +60,38 @@ func (c *commandFunction) getId() int {
 	return CommandComplex
 }
 
+// commandQueue has the commands sent and still not executed. Sending never
+// blocks, the emulation can be busy loading a file and the ones that send
+// commands are the interfaces.
+type commandQueue struct {
+	mutex   sync.Mutex
+	pending []command
+	size    atomic.Int32 // To look at the queue without the mutex, as it is done all the time
+}
+
+func (q *commandQueue) push(c command) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	q.pending = append(q.pending, c)
+	q.size.Store(int32(len(q.pending)))
+}
+
+// pop returns nil when there are no commands
+func (q *commandQueue) pop() command {
+	if q.size.Load() == 0 {
+		return nil
+	}
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+	c := q.pending[0]
+	q.pending[0] = nil
+	q.pending = q.pending[1:]
+	q.size.Store(int32(len(q.pending)))
+	return c
+}
+
 func (a *Apple2) queueCommand(c command) {
-	a.commandChannel <- c
+	a.commands.push(c)
 }
 
 // SendCommand enqueues a command to the emulator thread
@@ -115,11 +149,4 @@ func (a *Apple2) executeCommand(command command) {
 			}
 		}
 	}
-}
-
-func (a *Apple2) changeDisk(unit int, path string) error {
-	if unit >= 0 && unit < len(a.removableMediaDrives) {
-		return a.removableMediaDrives[unit].drive.insertDiskette(path)
-	}
-	return fmt.Errorf("unit %v not defined", unit)
 }

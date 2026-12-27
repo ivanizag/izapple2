@@ -21,8 +21,8 @@ See:
 type CardSmartPort struct {
 	cardBase
 	devices               []smartPortDevice
-	hardDiskBlocks        uint32
-	proDOSBlockDeviceType uint8 // 0 for SmartPort, non zero or ff for ProDOS
+	hardDiskBlocks        uint32 // Of the unit of the last ProDOS call
+	proDOSBlockDeviceType uint8  // 0 for SmartPort, non zero or ff for ProDOS
 
 	mliParams uint16
 	trace     bool
@@ -146,7 +146,6 @@ func (c *CardSmartPort) LoadImage(filename string, trace bool, saveDirectory str
 	if err == nil {
 		device.trace = trace
 		c.devices = append(c.devices, device)
-		c.hardDiskBlocks = device.disk.GetSizeInBlocks() // Needed for the PRODOS status
 	}
 	return err
 }
@@ -154,26 +153,51 @@ func (c *CardSmartPort) LoadImage(filename string, trace bool, saveDirectory str
 // LoadImage loads a disk image
 func (c *CardSmartPort) AddDevice(device smartPortDevice) {
 	c.devices = append(c.devices, device)
-	c.hardDiskBlocks = 0 // Needed for the PRODOS status
+}
+
+// hardDiskCount returns how many of the devices are disks
+func (c *CardSmartPort) hardDiskCount() int {
+	count := 0
+	for _, device := range c.devices {
+		if _, ok := device.(*SmartPortHardDisk); ok {
+			count++
+		}
+	}
+	return count
+}
+
+// proDOSStatus answers the ProDOS STATUS call, with the size of the unit ready
+// for the driver to return it
+func (c *CardSmartPort) proDOSStatus(unit uint8) uint8 {
+	c.hardDiskBlocks = 0
+	if int(unit) > len(c.devices) {
+		return smartPortErrorNoDevice
+	}
+	if hd, ok := c.devices[unit-1].(*SmartPortHardDisk); ok {
+		// The size is given in 16 bits
+		c.hardDiskBlocks = min(hd.disk.GetSizeInBlocks(), 0xffff)
+	}
+	return smartPortNoError
 }
 
 func (c *CardSmartPort) assign(a *Apple2, slot int) {
-	c.loadRom(buildHardDiskRom(slot, c.proDOSBlockDeviceType), cardRomSimple)
+	c.loadRom(buildHardDiskRom(slot, c.proDOSBlockDeviceType, c.hardDiskCount()), cardRomSimple)
 
 	c.addCardSoftSwitchR(0, func() uint8 {
 		// Prodos entry point
 		command := a.mmu.Peek(0x42)
-		unit := a.mmu.Peek(0x43) & 0x0f
+		// ProDOS gives the unit as DSSS0000, D is the drive and SSS the slot
+		unit := a.mmu.Peek(0x43)>>7 + 1
 
 		// Generate Smarport compatible params
 		var call *smartPortCall
 		if command == smartPortCommandStatus {
-			call = newSmartPortCallSynthetic(c, command, []uint8{
-				3, // 3 args
-				unit,
-				a.mmu.Peek(0x44), a.mmu.Peek(0x45), // data address
-				0,
-			})
+			result := c.proDOSStatus(unit)
+			if c.trace {
+				fmt.Printf("[CardSmartPort] ProDOS status of unit %v on slot %v => result %s.\n",
+					unit, c.slot, smartPortErrorMessage(result))
+			}
+			return result
 		} else if command == smartPortCommandReadBlock || command == smartPortCommandWriteBlock {
 			call = newSmartPortCallSynthetic(c, command, []uint8{
 				3, // 3args
@@ -220,7 +244,7 @@ func (c *CardSmartPort) exec(call *smartPortCall) uint8 {
 	var result uint8
 	unit := int(call.unit())
 
-	if call.command == smartPortCommandStatus &&
+	if unit == 0 && call.command == smartPortCommandStatus &&
 		// Call to the host
 		call.statusCode() == smartPortStatusCodeDevice {
 
@@ -263,7 +287,7 @@ func (c *CardSmartPort) hostStatus(call *smartPortCall) uint8 {
 	return smartPortNoError
 }
 
-func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8) []uint8 {
+func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8, disks int) []uint8 {
 	data := make([]uint8, 256)
 	ssBase := 0x80 + uint8(slot<<4)
 
@@ -338,7 +362,10 @@ func buildHardDiskRom(slot int, proDOSBlockDeviceType uint8) []uint8 {
 
 	data[0xfc] = 0
 	data[0xfd] = 0
-	data[0xfe] = 3    // Status and Read. No write, no format. Single volume
+	data[0xfe] = 3 // Status and Read. No write, no format. Single volume
+	if disks > 1 {
+		data[0xfe] |= 1 << 4 // Two volumes, all that ProDOS can use on a slot
+	}
 	data[0xff] = 0x0a // Driver entry point  // Must be $0a
 
 	return data

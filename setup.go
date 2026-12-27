@@ -30,7 +30,6 @@ func configure(configuration *configuration) (*Apple2, error) {
 	a.mmu = newMemoryManager(&a)
 	a.video = newVideo(&a)
 	a.io = newIoC0Page(&a)
-	a.commandChannel = make(chan command, 100)
 
 	// Configure the board
 	board := configuration.get(confBoard)
@@ -110,6 +109,11 @@ func configure(configuration *configuration) (*Apple2, error) {
 				return nil, err
 			}
 		}
+	}
+
+	err = a.checkSharedMedia()
+	if err != nil {
+		return nil, err
 	}
 
 	// Add mods

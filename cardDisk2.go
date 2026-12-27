@@ -44,11 +44,18 @@ type CardDisk2 struct {
 
 type drive interface {
 	insertDiskette(path string) error
+	// insertData inserts a disk already loaded from the path
+	insertData(path string, data []uint8, writeable bool) error
 	ejectDiskette()
 	getMediaName() string
+	isWriteProtected() bool
+	// flush stores what has been written and is still only in memory
+	flush()
 }
 
 type cardDisk2Drive struct {
+	card *CardDisk2
+
 	// saveDirectory keeps the changes written to the diskette apart from the
 	// image, when it is not empty. It comes from the savedir parameter of the
 	// card and is kept here for the diskettes inserted later on.
@@ -77,8 +84,10 @@ func newCardDisk2Builder() *cardBuilder {
 			c.sectors13 = paramsGetBool(params, "sectors13")
 
 			saveDirectory := paramsGetSaveDir(params)
-			c.drive[0].saveDirectory = saveDirectory
-			c.drive[1].saveDirectory = saveDirectory
+			for i := range c.drive {
+				c.drive[i].card = &c
+				c.drive[i].saveDirectory = saveDirectory
+			}
 
 			disk1 := paramsGetPath(params, "disk1")
 			if disk1 != "" {
@@ -142,7 +151,7 @@ func (c *CardDisk2) reset() {
 	drive := &c.drive[c.selected]
 	drive.phases = 0      // q0, q1, q2, q3
 	c.softSwitchQ4(false) // q4
-	c.selected = 0        // q5
+	c.softSwitchQ5(0)     // q5
 	c.q6 = false
 	c.q7 = false
 }
@@ -260,6 +269,9 @@ func (c *CardDisk2) softSwitchQ4(value bool) {
 			c.a.ReleaseFastMode()
 		}
 		c.motorOffCycle = c.a.GetCycles() + disk2MotorOffCycles
+		// The software is done with the disk. Without waiting for the motor to
+		// stop, whatever happens to the emulator now what was written is safe.
+		c.drive[c.selected].flush()
 	} else if value && !c.power {
 		// Turn on
 		spinning := c.isSpinning()
@@ -326,7 +338,10 @@ func (c *CardDisk2) processQ6Q7(in uint8) {
 	} else { // load
 		if !c.q7 { // Q6H-Q7L: Sense write protect / prewrite state
 			// Bit 7 of the control status register means write protected
-			c.dataLatch = 0 // Never write protected
+			c.dataLatch = 0
+			if d.isWriteProtected() {
+				c.dataLatch = 0x80
+			}
 		} else { // Q6H-Q7H: Load data into the controller
 			c.dataLatch = in
 		}
@@ -340,21 +355,46 @@ func (c *CardDisk2) processQ6Q7(in uint8) {
 }
 
 func (d *cardDisk2Drive) insertDiskette(name string) error {
-	diskette, err := LoadDiskette(name, d.saveDirectory)
+	data, writeable, err := LoadResource(name)
 	if err != nil {
 		return err
 	}
+	return d.insertData(name, data, writeable)
+}
 
-	d.name.set(name)
-	d.diskette = diskette
+func (d *cardDisk2Drive) insertData(name string, data []uint8, writeable bool) error {
+	diskette, err := makeDiskette(data, name, writeable, d.saveDirectory)
+	if err != nil {
+		return err
+	}
+	d.setDiskette(diskette, name)
 	return nil
 }
 
+// setDiskette replaces the diskette, that starts to turn if the drive does
+func (d *cardDisk2Drive) setDiskette(diskette storage.Diskette, name string) {
+	d.flush()
+	d.name.set(name)
+	d.diskette = diskette
+	if diskette != nil && d.card.isSpinning() && d == &d.card.drive[d.card.selected] {
+		diskette.PowerOn(d.card.a.GetCycles())
+	}
+}
+
 func (d *cardDisk2Drive) ejectDiskette() {
-	d.name.set("")
-	d.diskette = nil
+	d.setDiskette(nil, "")
 }
 
 func (d *cardDisk2Drive) getMediaName() string {
 	return d.name.get()
+}
+
+func (d *cardDisk2Drive) isWriteProtected() bool {
+	return d.diskette != nil && d.diskette.IsWriteProtected()
+}
+
+func (d *cardDisk2Drive) flush() {
+	if d.diskette != nil {
+		d.diskette.Commit()
+	}
 }

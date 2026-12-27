@@ -20,6 +20,7 @@ type cardBuilder struct {
 	description   string
 	defaultParams *[]paramSpec
 	requiresIIe   bool
+	onlySlot      int // The slot the card has to be in, 0 for any
 	hide          bool
 	buildFunc     func(params map[string]string) (Card, error)
 }
@@ -124,6 +125,9 @@ func (cb *cardBuilder) fullDefaultParams() map[string]string {
 // by the cards that write to their disk images and do not name one themselves.
 func setupCard(a *Apple2, slot int, paramString string, saveDir string) (Card, error) {
 	actualArgs := splitConfigurationString(paramString, ',')
+	if len(actualArgs) == 0 {
+		return nil, nil
+	}
 
 	cardName := actualArgs[0]
 	if cardName == "" || cardName == noCardName {
@@ -139,9 +143,16 @@ func setupCard(a *Apple2, slot int, paramString string, saveDir string) (Card, e
 		return nil, fmt.Errorf("card %s requires an Apple IIe", builder.name)
 	}
 
+	if builder.onlySlot != 0 && slot != builder.onlySlot {
+		return nil, fmt.Errorf("card %s must be installed in slot %v", builder.name, builder.onlySlot)
+	}
+
 	finalParams := builder.fullDefaultParams()
 	for i := 1; i < len(actualArgs); i++ {
 		actualArgSides := splitConfigurationString(actualArgs[i], '=')
+		if len(actualArgSides) == 0 {
+			continue // Two commas together
+		}
 		actualArgName := strings.ToLower(actualArgSides[0])
 
 		if _, ok := finalParams[actualArgName]; !ok {
@@ -206,7 +217,7 @@ func paramsGetString(params map[string]string, name string) string {
 
 func paramsGetPath(params map[string]string, name string) string {
 	value := paramsGetString(params, name)
-	if strings.HasPrefix(value, "\"") && strings.HasSuffix(value, "\"") {
+	if len(value) >= 2 && strings.HasPrefix(value, "\"") && strings.HasSuffix(value, "\"") {
 		value = value[1 : len(value)-1]
 	}
 	return value

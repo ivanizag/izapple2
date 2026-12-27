@@ -51,13 +51,16 @@ func newCassette(a *Apple2, data []uint8) (*cassette, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newCassetteFromTransitions(a, transitions), nil
+}
 
+func newCassetteFromTransitions(a *Apple2, transitions []uint64) *cassette {
 	var c cassette
 	c.a = a
 	c.transitions = transitions
 
 	a.registerTickerCard(&c)
-	return &c, nil
+	return &c
 }
 
 // read returns the comparator output on bit 7 for a read of $C060
@@ -120,20 +123,34 @@ type TapeInfo struct {
 // one already there. To be called only from the emulation goroutine once the
 // machine is running, as the rest of the functions of the tape.
 func (a *Apple2) LoadTape(filename string) error {
-	data, _, err := LoadResource(filename)
+	insert, err := a.PrepareTape(filename)
 	if err != nil {
 		return err
 	}
-
-	c, err := newCassette(a, data)
-	if err != nil {
-		return fmt.Errorf("could not load the tape %s: %w", filename, err)
-	}
-	c.name = filename
-
-	a.EjectTape()
-	a.io.setCassette(c)
+	insert()
 	return nil
+}
+
+// PrepareTape loads a WAV recording of a tape and returns the function to put it
+// on the cassette input. PrepareTape can be called on any goroutine, to not stop
+// the emulation while the file is loaded, and the function only on the
+// emulation one.
+func (a *Apple2) PrepareTape(filename string) (insert func(), err error) {
+	data, _, err := LoadResource(filename)
+	if err != nil {
+		return nil, err
+	}
+	transitions, err := storage.MakeTape(data, CPUClockMhz*1_000_000)
+	if err != nil {
+		return nil, fmt.Errorf("could not load the tape %s: %w", filename, err)
+	}
+
+	return func() {
+		a.EjectTape()
+		c := newCassetteFromTransitions(a, transitions)
+		c.name = filename
+		a.io.setCassette(c)
+	}, nil
 }
 
 // EjectTape removes the tape from the cassette input

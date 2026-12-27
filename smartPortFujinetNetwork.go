@@ -98,6 +98,10 @@ func (d *SmartPortFujinetNetwork) control(data []uint8, code uint8) uint8 {
 	switch code {
 	case 'O':
 		// Open URL
+		if len(data) < 2 {
+			d.errorCode = fujinet.NetworkErrorInvalidDeviceSpec
+			return smartPortErrorIO
+		}
 		method := data[0]
 		translation := data[1]
 		url := data[2:]
@@ -114,6 +118,9 @@ func (d *SmartPortFujinetNetwork) control(data []uint8, code uint8) uint8 {
 		}
 
 	case 0xfc:
+		if len(data) < 1 {
+			return smartPortErrorIO
+		}
 		mode := data[0]
 		d.controlChannelMode(mode)
 	}
@@ -125,6 +132,12 @@ func (d *SmartPortFujinetNetwork) controlJsonParse() {
 	// See FNJSON::parse()
 	if d.trace {
 		fmt.Printf("[SmartPortFujinetNetwork] control-parse()\n")
+	}
+
+	if d.protocol == nil {
+		// Nothing has been opened
+		d.errorCode = fujinet.NetworkErrorGeneral
+		return
 	}
 
 	data, errorCode := d.protocol.ReadAll()
@@ -142,7 +155,7 @@ func (d *SmartPortFujinetNetwork) controlJsonQuery(query []uint8) {
 		fmt.Printf("[SmartPortFujinetNetwork] control-query('%s')\n", query)
 	}
 
-	if d.jsonData != nil {
+	if d.jsonData != nil && len(query) > 0 {
 		d.jsonData.Query(query)
 		d.data = d.jsonData.Result
 	}
@@ -181,6 +194,7 @@ func (d *SmartPortFujinetNetwork) controlOpen(method uint8, translation uint8, r
 	if err != nil {
 		d.errorCode = fujinet.NetworkErrorInvalidDeviceSpec
 		d.statusByte = 4 // client_error
+		return
 	}
 
 	d.protocol, d.errorCode = fujinet.InstantiateProtocol(urlParsed, method)

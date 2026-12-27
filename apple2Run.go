@@ -148,30 +148,29 @@ func (a *Apple2) stepInstruction() {
 // the run loop has to do about them
 func (a *Apple2) drainCommands() commandOutcome {
 	outcome := commandOutcomeNone
-	for {
-		select {
-		case command := <-a.commandChannel:
-			switch command.getId() {
-			case CommandKill:
-				return commandOutcomeKill
-			case CommandPause:
-				a.paused.Store(true)
-			case CommandStart:
-				if a.paused.Load() {
-					a.paused.Store(false)
-					outcome = commandOutcomeResync
-				}
-			case CommandPauseUnpause:
-				a.paused.Store(!a.paused.Load())
+	for command := a.commands.pop(); command != nil; command = a.commands.pop() {
+		switch command.getId() {
+		case CommandKill:
+			a.FlushDisks()
+			return commandOutcomeKill
+		case CommandPause:
+			a.paused.Store(true)
+			a.FlushDisks()
+		case CommandStart:
+			if a.paused.Load() {
+				a.paused.Store(false)
 				outcome = commandOutcomeResync
-			default:
-				// Execute the other commands
-				a.executeCommand(command)
 			}
+		case CommandPauseUnpause:
+			a.paused.Store(!a.paused.Load())
+			a.FlushDisks()
+			outcome = commandOutcomeResync
 		default:
-			return outcome
+			// Execute the other commands
+			a.executeCommand(command)
 		}
 	}
+	return outcome
 }
 
 func (a *Apple2) reset() {

@@ -34,6 +34,7 @@ type CardInfo struct {
 	Name        string
 	Description string
 	RequiresIIe bool
+	OnlySlot    int         // The slot the card has to be in, 0 for any
 	Params      []ParamInfo // The parameters of the card, and then the ones common to all of them
 }
 
@@ -176,6 +177,7 @@ func GetAvailableCards() []CardInfo {
 			Name:        builder.name,
 			Description: builder.description,
 			RequiresIIe: builder.requiresIIe,
+			OnlySlot:    builder.onlySlot,
 		}
 		if builder.defaultParams != nil {
 			for _, param := range *builder.defaultParams {
