@@ -1,5 +1,7 @@
 package izapple2
 
+import "strconv"
+
 /*
 Language card with 16 extra kb for the Apple ][ and  ][+
 Manual: http://www.applelogic.org/files/LANGCARDMAN.pdf
@@ -42,6 +44,19 @@ func newCardLanguageBuilder() *cardBuilder {
 		buildFunc: func(params map[string]string) (Card, error) {
 			return &CardLanguage{}, nil
 		},
+	}
+}
+
+// GetInfo returns the state of the RAM of the card
+func (c *CardLanguage) GetInfo() map[string]string {
+	bank := "1"
+	if c.altBank {
+		bank = "2"
+	}
+	return map[string]string{
+		"read":  strconv.FormatBool(c.readState),
+		"write": strconv.FormatBool(c.writeState == lcWriteEnabled),
+		"bank":  bank,
 	}
 }
 

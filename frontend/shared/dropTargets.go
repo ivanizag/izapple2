@@ -67,7 +67,7 @@ func NewDropTargets(a *izapple2.Apple2) *DropTargets {
 
 // count returns how many drives a file can be dropped on
 func (d *DropTargets) count() int {
-	return len(d.a.GetRemovableMediaDrives())
+	return len(d.a.GetRemovableMedia())
 }
 
 // DriveAt returns the drive that would get a file dropped at the x position of
@@ -142,7 +142,7 @@ func (d *DropTargets) flashing() bool {
 // snapshot returns the screen with the areas of the drives, with the one
 // passed highlighted. Pass -1 to highlight none of them.
 func (d *DropTargets) snapshot(selected int) *image.RGBA {
-	drives := d.a.GetRemovableMediaDrives()
+	drives := d.a.GetRemovableMedia()
 	return screen.SnapshotMessageGenerator(d.a.GetVideoSource(),
 		dropTargetsMessage(drives, selected), true /*is80Columns*/)
 }

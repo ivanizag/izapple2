@@ -64,6 +64,12 @@ func (d *cardDisk2SequencerDrive) insertData(filename string, r *resource) error
 	return nil
 }
 
+func (d *cardDisk2SequencerDrive) ejectDiskette() {
+	d.flush()
+	d.name.set("")
+	d.data = nil
+}
+
 func (d *cardDisk2SequencerDrive) getMediaName() string {
 	return d.name.get()
 }

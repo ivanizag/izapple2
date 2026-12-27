@@ -47,6 +47,7 @@ type drive interface {
 	insertDiskette(path string) error
 	// insertData inserts a disk already loaded from the path
 	insertData(path string, r *resource) error
+	ejectDiskette()
 	getMediaName() string
 	isWriteProtected() bool
 	// flush stores what has been written and is still only in memory
@@ -177,7 +178,9 @@ func (c *CardDisk2) assign(a *Apple2, slot int) {
 		if c.drive[i].diskette != nil {
 			storage.SetRandomSource(c.drive[i].diskette, a.random)
 		}
-		a.registerRemovableMediaDrive(&c.drive[i], fmt.Sprintf("S%vD%v", slot, i+1))
+		a.registerRemovableMediaDrive(&c.drive[i], slot, i+1, func() (bool, float64) {
+			return c.isSpinning() && c.selected == i, float64(c.drive[i].trackStep) / 4
+		})
 	}
 
 	// Q1, Q2, Q3 and Q4 phase control soft switches,
@@ -392,6 +395,10 @@ func (d *cardDisk2Drive) setDiskette(diskette storage.Diskette, name string) {
 	if diskette != nil && d.card.isSpinning() && d == &d.card.drive[d.card.selected] {
 		diskette.PowerOn(d.card.a.GetCycles())
 	}
+}
+
+func (d *cardDisk2Drive) ejectDiskette() {
+	d.setDiskette(nil, "")
 }
 
 func (d *cardDisk2Drive) getMediaName() string {

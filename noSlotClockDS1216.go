@@ -138,6 +138,12 @@ func (nsc *noSlotClockDS1216) peek(address uint16) uint8 {
 	return data
 }
 
+// inspect returns the content of the memory under the clock, that is not
+// disturbed
+func (nsc *noSlotClockDS1216) inspect(address uint16) uint8 {
+	return inspectMemory(nsc.memory, address)
+}
+
 func (nsc *noSlotClockDS1216) poke(address uint16, value uint8) {
 	nsc.memory.poke(address, value)
 }
